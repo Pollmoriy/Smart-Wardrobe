@@ -18,6 +18,7 @@ class GalleryRepositoryImpl implements GalleryRepository {
       final images = await remoteDataSource.getUserImages(userId);
       return Right(images);
     } catch (e) {
+      print('WARDROBE ADD ERROR: $e');
       return Left(ServerFailure(e.toString()));
     }
   }
@@ -38,6 +39,7 @@ class GalleryRepositoryImpl implements GalleryRepository {
       );
       return const Right(null);
     } catch (e) {
+      print('WARDROBE ADD ERROR: $e');
       return Left(ServerFailure(e.toString()));
     }
   }
@@ -51,6 +53,7 @@ class GalleryRepositoryImpl implements GalleryRepository {
       await remoteDataSource.deleteUserImage(userId, imageId);
       return const Right(null);
     } catch (e) {
+      print('WARDROBE ADD ERROR: $e');
       return Left(ServerFailure(e.toString()));
     }
   }

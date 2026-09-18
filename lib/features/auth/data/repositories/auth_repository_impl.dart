@@ -27,6 +27,7 @@ class AuthRepositoryImpl implements AuthRepository {
       final user = await remoteDataSource.loginWithEmail(email, password);
       return Right(user);
     } catch (e) {
+      print('WARDROBE ADD ERROR: $e');
       return Left(ServerFailure(e.toString()));
     }
   }
@@ -50,6 +51,7 @@ class AuthRepositoryImpl implements AuthRepository {
       );
       return Right(user);
     } catch (e) {
+      print('WARDROBE ADD ERROR: $e');
       return Left(ServerFailure(e.toString()));
     }
   }

@@ -82,7 +82,8 @@ class RecommendationRepositoryImpl implements RecommendationRepository {
         ServerFailure(e.message ?? 'Failed to delete recommendation'),
       );
     } catch (e) {
-      return Left(ServerFailure('Unexpected error: $e'));
+      print('WARDROBE ADD ERROR: $e');
+      return Left(ServerFailure(e.toString()));
     }
   }
 }

@@ -96,7 +96,8 @@ class TryOnRepositoryImpl implements TryOnRepository {
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message ?? 'Failed to fetch favorites'));
     } catch (e) {
-      return Left(ServerFailure('Unexpected error: $e'));
+      print('WARDROBE ADD ERROR: $e');
+      return Left(ServerFailure(e.toString()));
     }
   }
 
@@ -111,7 +112,8 @@ class TryOnRepositoryImpl implements TryOnRepository {
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message ?? 'Failed to toggle favorite'));
     } catch (e) {
-      return Left(ServerFailure('Unexpected error: $e'));
+      print('WARDROBE ADD ERROR: $e');
+      return Left(ServerFailure(e.toString()));
     }
   }
 }

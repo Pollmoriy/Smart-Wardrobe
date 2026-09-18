@@ -13,13 +13,22 @@ class WardrobeRepositoryImpl implements WardrobeRepository {
 
   @override
   Future<Either<Failure, void>> addClothingItem(
-    String userId,
-    String name,
-    String category,
-    File imageFile,
-  ) async {
+      String userId,
+      String name,
+      String category,
+      File imageFile, {
+        String? color,
+        String? season,
+      }) async {
     try {
-      await remoteDataSource.addClothingItem(userId, name, category, imageFile);
+      await remoteDataSource.addClothingItem(
+        userId,
+        name,
+        category,
+        imageFile,
+        color: color,
+        season: season,
+      );
       return Right(null);
     } catch (e) {
       return Left(ServerFailure(e.toString()));
@@ -28,9 +37,9 @@ class WardrobeRepositoryImpl implements WardrobeRepository {
 
   @override
   Future<Either<Failure, void>> deleteClothingItem(
-    String userId,
-    String itemId,
-  ) async {
+      String userId,
+      String itemId,
+      ) async {
     try {
       await remoteDataSource.deleteClothingItem(userId, itemId);
       return Right(null);
@@ -41,11 +50,27 @@ class WardrobeRepositoryImpl implements WardrobeRepository {
 
   @override
   Future<Either<Failure, List<ClothingItemModel>>> getClothingItems(
-    String userId,
-  ) async {
+      String userId,
+      ) async {
     try {
       final items = await remoteDataSource.getClothingItems(userId);
       return Right(items);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, ClothingItemModel>> updateClothingItem(
+      String itemId,
+      Map<String, dynamic> updates,
+      ) async {
+    try {
+      final item = await remoteDataSource.updateClothingItem(
+        itemId,
+        updates,
+      );
+      return Right(item);
     } catch (e) {
       return Left(ServerFailure(e.toString()));
     }

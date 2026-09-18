@@ -33,6 +33,7 @@ dependencies:
   # UI
   cached_network_image: ^3.4.1
   flutter_markdown: ^0.7.4+3
+  google_fonts: ^6.2.1
 
   # Utilities
   image_picker: ^1.2.1

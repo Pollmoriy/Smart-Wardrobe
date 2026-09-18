@@ -7,9 +7,12 @@ class ClothingItemModel extends ClothingItemEntity {
     required super.category,
     required super.imageUrl,
     required super.userId,
+    super.color,
+    super.season,
+    super.style,
+    super.isFavorite = false,
   });
 
-  // From Supabase row (Map)
   factory ClothingItemModel.fromJson(Map<String, dynamic> json) {
     return ClothingItemModel(
       id: json['id'] ?? '',
@@ -17,10 +20,13 @@ class ClothingItemModel extends ClothingItemEntity {
       category: json['category'] ?? '',
       imageUrl: json['image_url'] ?? '',
       userId: json['user_id'] ?? '',
+      color: json['color'],
+      season: json['season'],
+      style: json['style'],
+      isFavorite: json['is_favorite'] ?? false,
     );
   }
 
-  // To Supabase Map
   Map<String, dynamic> toJson() {
     return {
       'id': id,
@@ -28,6 +34,10 @@ class ClothingItemModel extends ClothingItemEntity {
       'category': category,
       'image_url': imageUrl,
       'user_id': userId,
+      'color': color,
+      'season': season,
+      'style': style,
+      'is_favorite': isFavorite,
     };
   }
 }

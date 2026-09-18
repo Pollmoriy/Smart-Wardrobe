@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mm/features/auth/presentation/bloc/auth_bloc/auth_bloc.dart';
-import 'package:mm/features/auth/presentation/pages/home_page.dart';
+import 'package:mm/features/navigation/presentation/pages/main_shell_page.dart';
 import 'package:mm/features/auth/presentation/pages/login_page.dart';
 
 class AuthWrapper extends StatefulWidget {
@@ -13,7 +13,7 @@ class AuthWrapper extends StatefulWidget {
 
 class _AuthWrapperState extends State<AuthWrapper> {
   // Cache the pages to prevent unnecessary rebuilds
-  final HomePage _homePage = const HomePage();
+  final MainShellPage _homePage = const MainShellPage();
   final LoginPage _loginPage = const LoginPage();
 
   @override
