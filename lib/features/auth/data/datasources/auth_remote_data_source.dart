@@ -5,10 +5,10 @@ import 'package:mm/features/auth/data/models/user_model.dart';
 abstract class AuthRemoteDataSource {
   Future<UserModel> loginWithEmail(String email, String password);
   Future<UserModel> registerWithEmail(
-    String email,
-    String password,
-    String name,
-  );
+      String email,
+      String password,
+      String name,
+      );
   Future<void> logout();
   Future<UserModel?> getCurrentUser();
 }
@@ -18,6 +18,20 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   AuthRemoteDataSourceImpl({required this.supabaseClient});
 
+  Future<bool> _fetchOnboardingCompleted(String userId) async {
+    try {
+      final row = await supabaseClient
+          .from('users')
+          .select('onboarding_completed')
+          .eq('id', userId)
+          .maybeSingle();
+      return row?['onboarding_completed'] ?? false;
+    } catch (e) {
+      debugPrint('AuthDataSource: onboarding flag fetch failed - $e');
+      return false;
+    }
+  }
+
   @override
   Future<UserModel> loginWithEmail(String email, String password) async {
     debugPrint('AuthDataSource: Starting login...');
@@ -25,11 +39,11 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       final response = await supabaseClient.auth
           .signInWithPassword(email: email, password: password)
           .timeout(
-            const Duration(seconds: 30),
-            onTimeout: () => throw Exception(
-              'Login timeout - please check your internet connection',
-            ),
-          );
+        const Duration(seconds: 30),
+        onTimeout: () => throw Exception(
+          'Login timeout - please check your internet connection',
+        ),
+      );
 
       debugPrint('AuthDataSource: Login response received');
 
@@ -37,10 +51,17 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         throw Exception('Login failed - no user returned');
       }
 
+      final onboardingCompleted = await _fetchOnboardingCompleted(
+        response.user!.id,
+      );
+
       debugPrint(
         'AuthDataSource: Login successful for ${response.user!.email}',
       );
-      return UserModel.fromSupabaseUser(response.user!);
+      return UserModel.fromSupabaseUser(
+        response.user!,
+        onboardingCompleted: onboardingCompleted,
+      );
     } catch (e) {
       debugPrint('AuthDataSource: Login error - $e');
       rethrow;
@@ -49,20 +70,20 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<UserModel> registerWithEmail(
-    String email,
-    String password,
-    String name,
-  ) async {
+      String email,
+      String password,
+      String name,
+      ) async {
     debugPrint('AuthDataSource: Starting registration...');
     try {
       final response = await supabaseClient.auth
           .signUp(email: email, password: password, data: {'name': name})
           .timeout(
-            const Duration(seconds: 30),
-            onTimeout: () => throw Exception(
-              'Registration timeout - please check your internet connection',
-            ),
-          );
+        const Duration(seconds: 30),
+        onTimeout: () => throw Exception(
+          'Registration timeout - please check your internet connection',
+        ),
+      );
 
       debugPrint('AuthDataSource: Registration response received');
 
@@ -73,7 +94,12 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       debugPrint(
         'AuthDataSource: Registration successful for ${response.user!.email}',
       );
-      return UserModel.fromSupabaseUser(response.user!, name: name);
+      // Freshly registered users always start with onboarding incomplete.
+      return UserModel.fromSupabaseUser(
+        response.user!,
+        name: name,
+        onboardingCompleted: false,
+      );
     } catch (e) {
       debugPrint('AuthDataSource: Registration error - $e');
       rethrow;
@@ -92,7 +118,11 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     final user = supabaseClient.auth.currentUser;
     if (user != null) {
       debugPrint('AuthDataSource: Current user found - ${user.email}');
-      return UserModel.fromSupabaseUser(user);
+      final onboardingCompleted = await _fetchOnboardingCompleted(user.id);
+      return UserModel.fromSupabaseUser(
+        user,
+        onboardingCompleted: onboardingCompleted,
+      );
     }
     debugPrint('AuthDataSource: No current user');
     return null;

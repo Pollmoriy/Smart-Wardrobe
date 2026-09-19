@@ -18,6 +18,7 @@ dependencies:
 
   # Backend & Auth
   supabase_flutter: ^2.8.3
+  permission_handler: ^11.3.1
 
   # AI
   google_generative_ai: ^0.4.6

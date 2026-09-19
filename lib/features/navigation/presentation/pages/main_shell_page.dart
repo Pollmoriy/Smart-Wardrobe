@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:mm/core/theme/app_theme.dart';
 import 'package:mm/features/navigation/presentation/widgets/bow_bottom_nav.dart';
 import 'package:mm/features/wardrobe/presentation/pages/closet_page.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mm/features/auth/presentation/bloc/auth_bloc/auth_bloc.dart';
 
 class MainShellPage extends StatefulWidget {
   const MainShellPage({super.key});
@@ -62,7 +64,28 @@ class _PlaceholderPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Center(
-        child: Text(title, style: Theme.of(context).textTheme.displaySmall),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.displaySmall),
+            if (title == 'Profile') ...[
+              const SizedBox(height: 24),
+              ElevatedButton.icon(
+                onPressed: () {
+                  context.read<AuthBloc>().add(AuthLogoutRequested());
+                },
+                icon: const Icon(Icons.logout_rounded, color: Colors.white),
+                label: const Text(
+                  'Log out',
+                  style: TextStyle(color: Colors.white),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.secondaryColor,
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
