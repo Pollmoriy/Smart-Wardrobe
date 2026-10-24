@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:mm/features/auth/presentation/bloc/auth_bloc/auth_bloc.dart';
 import 'package:mm/features/auth/presentation/widgets/auth_widgets.dart';
+import 'package:flutter/services.dart';
 
 const kStyleOptions = [
   {'name': 'Minimalist', 'asset': 'lib/core/assets/style_minimalist.jpg'},
@@ -48,8 +49,10 @@ class OnboardingFlowPage extends StatefulWidget {
 }
 
 class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
-  final PageController _controller = PageController();
-  int _step = 0;
+  final _client = Supabase.instance.client;
+  String get _userId => _client.auth.currentUser!.id;
+
+  PageController _controller = PageController();  int _step = 0;
   static const _totalSteps = _kTotalSteps;
 
   String? _gender;
@@ -60,12 +63,84 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
   File? _facePhoto;
   File? _bodyPhoto;
   bool _isBusy = false;
+  String? _faceUrl; // already uploaded (resume support)
+  String? _bodyUrl;
+  bool _notificationsOn = false;
+  bool _restoring = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreProgress();
+  }
 
   @override
   void dispose() {
     _controller.dispose();
     _usernameController.dispose();
     super.dispose();
+  }
+
+  /// Loads whatever was already saved, so closing the app mid-way loses nothing.
+  Future<void> _restoreProgress() async {
+    try {
+      final row = await _client
+          .from('users')
+          .select(
+        'gender, username, date_of_birth, style_preferences, '
+            'face_photo_url, body_photo_url',
+      )
+          .eq('id', _userId)
+          .maybeSingle();
+      if (row != null) {
+        final dob = row['date_of_birth'] as String?;
+        _gender = row['gender'] as String?;
+        _usernameController.text = (row['username'] as String?) ?? '';
+        _dateOfBirth = dob != null ? DateTime.tryParse(dob) : null;
+        _selectedStyles
+          ..clear()
+          ..addAll(
+            ((row['style_preferences'] as List?) ?? const []).cast<String>(),
+          );
+        _faceUrl = row['face_photo_url'] as String?;
+        _bodyUrl = row['body_photo_url'] as String?;
+      }
+    } catch (e) {
+      debugPrint('Onboarding: restore failed - $e');
+    }
+    if (!mounted) return;
+
+    final start = _firstIncompleteStep();
+    _controller.dispose();
+    _controller = PageController(initialPage: start);
+    setState(() {
+      _step = start;
+      _restoring = false;
+    });
+  }
+
+  int _firstIncompleteStep() {
+    if (_gender == null) return 0;
+    if (!_usernameRegex.hasMatch(_usernameController.text.trim())) return 1;
+    if (_dateOfBirth == null || !_isAtLeast13(_dateOfBirth!)) return 2;
+    if (_selectedStyles.isEmpty) return 3;
+    if (_faceUrl == null) return 4;
+    return 5;
+  }
+
+  Future<void> _saveFields(Map<String, dynamic> data) async {
+    await _client.from('users').update(data).eq('id', _userId);
+  }
+
+  Future<String?> _uploadPhoto(File? file, String folder) async {
+    if (file == null) return null;
+    final path = '$folder/$_userId.jpg';
+    await _client.storage
+        .from('avatars')
+        .upload(path, file, fileOptions: const FileOptions(upsert: true));
+    // ?v= makes sure a re-uploaded photo is not served from a stale cache.
+    return '${_client.storage.from('avatars').getPublicUrl(path)}'
+        '?v=${DateTime.now().millisecondsSinceEpoch}';
   }
 
   void _goTo(int step) {
@@ -89,7 +164,7 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
       case 3:
         return _selectedStyles.isNotEmpty;
       case 4:
-        return _facePhoto != null;
+        return _facePhoto != null || _faceUrl != null;
       default:
         return true; // body photo, notifications, location are all skippable
     }
@@ -398,9 +473,7 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
             child: IgnorePointer(
               ignoring: !enabled,
               child: AuthPrimaryButton(
-                label: _step == _totalSteps - 1 && false
-                    ? 'Finish'
-                    : _buttonLabel,
+                label: _buttonLabel,
                 loading: _isBusy,
                 onPressed: _onContinuePressed,
               ),
@@ -431,9 +504,24 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AuthColors.base,
-      body: AuthBackdrop(
+    if (_restoring) {
+      return const Scaffold(
+        backgroundColor: AuthColors.base,
+        body: AuthBackdrop(
+          child: Center(
+            child: CircularProgressIndicator(color: AuthColors.ink),
+          ),
+        ),
+      );
+    }
+    return PopScope(
+        canPop: _step == 0,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _goTo(_step - 1);
+        },
+        child: Scaffold(
+          backgroundColor: AuthColors.base,
+          body: AuthBackdrop(
         child: SafeArea(
           child: Column(
             children: [
@@ -495,6 +583,7 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
                               (f) => setState(() => _facePhoto = f),
                         ),
                         skippable: false,
+                        photoUrl: _faceUrl,
                       ),
                     ),
                     AuthFadeIn(
@@ -514,6 +603,7 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
                               (f) => setState(() => _bodyPhoto = f),
                         ),
                         skippable: true,
+                        photoUrl: _bodyUrl,
                       ),
                     ),
                     const AuthFadeIn(
@@ -547,7 +637,7 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
             ],
           ),
         ),
-      ),
+      ),)
     );
   }
 }
@@ -839,6 +929,8 @@ class _UsernameStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final text = controller.text.trim();
+    final tooShort = text.isNotEmpty && text.length < 3;
     final valid =
         error == null && _usernameRegex.hasMatch(controller.text.trim());
     return _StepScroll(
@@ -853,11 +945,18 @@ class _UsernameStep extends StatelessWidget {
           onChanged: onChanged,
           maxLength: 30,
           autocorrect: false,
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9._]')),
+            TextInputFormatter.withFunction(
+                  (oldValue, newValue) =>
+                  newValue.copyWith(text: newValue.text.toLowerCase()),
+            ),
+          ],
           cursorColor: AuthColors.ink,
           style: const TextStyle(fontSize: 16, color: AuthColors.ink),
           decoration: _glassInputDecoration(
             hint: 'username',
-            errorText: error,
+            errorText: error ?? (tooShort ? 'At least 3 characters' : null),
             prefixText: '@ ',
             suffixIcon: valid
                 ? const Icon(
@@ -1143,6 +1242,7 @@ class _PhotoStep extends StatelessWidget {
   final File? photo;
   final VoidCallback onTap;
   final bool skippable;
+  final String? photoUrl;
 
   const _PhotoStep({
     required this.step,
@@ -1153,6 +1253,7 @@ class _PhotoStep extends StatelessWidget {
     required this.photo,
     required this.onTap,
     required this.skippable,
+    this.photoUrl,
   });
 
   @override
@@ -1175,13 +1276,15 @@ class _PhotoStep extends StatelessWidget {
                 ),
               ],
             ),
-            child: photo != null
+            child: (photo != null || photoUrl != null)
                 ? ClipRRect(
               borderRadius: BorderRadius.circular(30),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.file(photo!, fit: BoxFit.cover),
+                  photo != null
+                      ? Image.file(photo!, fit: BoxFit.cover)
+                      : Image.network(photoUrl!, fit: BoxFit.cover),
                   Positioned(
                     bottom: 14,
                     right: 14,
@@ -1330,6 +1433,12 @@ class _PhotoStep extends StatelessWidget {
             ),
           )
               .toList(),
+        ),
+        const SizedBox(height: 14),
+        const Text(
+          'Your photos are stored securely and used only to create your avatar '
+              'and try-on images. Images are generated with Google\'s Gemini API.',
+          style: TextStyle(fontSize: 12, height: 1.4, color: AuthColors.muted),
         ),
         if (skippable) ...[
           const SizedBox(height: 14),
