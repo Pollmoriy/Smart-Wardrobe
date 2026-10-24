@@ -4,9 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:mm/core/theme/app_theme.dart';
 import 'package:mm/features/auth/presentation/bloc/auth_bloc/auth_bloc.dart';
-import 'package:mm/core/widgets/decorative.dart';
+import 'package:mm/features/auth/presentation/widgets/auth_widgets.dart';
 
 const kStyleOptions = [
   {'name': 'Minimalist', 'asset': 'lib/core/assets/style_minimalist.jpg'},
@@ -23,7 +22,23 @@ const kStyleOptions = [
 
 const kGenderOptions = ['Woman', 'Man', 'Non-binary', 'Prefer not to say'];
 
+const _kTotalSteps = 8;
+
+const _kMonths = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
 final _usernameRegex = RegExp(r'^[a-z0-9._]{3,30}$');
+
+bool _isAtLeast13(DateTime d) {
+  final now = DateTime.now();
+  var age = now.year - d.year;
+  if (now.month < d.month || (now.month == d.month && now.day < d.day)) {
+    age--;
+  }
+  return age >= 13;
+}
 
 class OnboardingFlowPage extends StatefulWidget {
   const OnboardingFlowPage({super.key});
@@ -35,7 +50,7 @@ class OnboardingFlowPage extends StatefulWidget {
 class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
   final PageController _controller = PageController();
   int _step = 0;
-  static const _totalSteps = 8;
+  static const _totalSteps = _kTotalSteps;
 
   String? _gender;
   final _usernameController = TextEditingController();
@@ -46,11 +61,19 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
   File? _bodyPhoto;
   bool _isBusy = false;
 
+  @override
+  void dispose() {
+    _controller.dispose();
+    _usernameController.dispose();
+    super.dispose();
+  }
+
   void _goTo(int step) {
+    FocusScope.of(context).unfocus();
     setState(() => _step = step);
     _controller.animateToPage(
       step,
-      duration: const Duration(milliseconds: 350),
+      duration: const Duration(milliseconds: 380),
       curve: Curves.easeOutCubic,
     );
   }
@@ -62,13 +85,37 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
       case 1:
         return _usernameRegex.hasMatch(_usernameController.text.trim());
       case 2:
-        return _dateOfBirth != null;
+        return _dateOfBirth != null && _isAtLeast13(_dateOfBirth!);
       case 3:
         return _selectedStyles.isNotEmpty;
       case 4:
         return _facePhoto != null;
       default:
         return true; // body photo, notifications, location are all skippable
+    }
+  }
+
+  bool get _canSkip => _step >= 5;
+
+  String get _buttonLabel {
+    switch (_step) {
+      case 6:
+        return 'Allow notifications';
+      case 7:
+        return 'Allow & finish';
+      default:
+        return 'Continue';
+    }
+  }
+
+  String get _skipLabel {
+    switch (_step) {
+      case 5:
+        return 'Skip for now';
+      case 6:
+        return 'Not now';
+      default:
+        return 'Skip & finish';
     }
   }
 
@@ -90,54 +137,54 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.mutedColor,
-                  borderRadius: BorderRadius.circular(2),
+      builder: (context) => Padding(
+        padding: const EdgeInsets.all(12),
+        child: GlassPanel(
+          radius: 30,
+          padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AuthColors.ink.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _sourceOption(
-                    icon: Icons.photo_library_outlined,
-                    label: "Gallery",
-                    onTap: () {
-                      Navigator.pop(context);
-                      _pickImage(
-                        source: ImageSource.gallery,
-                        onPicked: onPicked,
-                      );
-                    },
-                  ),
-                  _sourceOption(
-                    icon: Icons.camera_alt_outlined,
-                    label: "Camera",
-                    onTap: () {
-                      Navigator.pop(context);
-                      _pickImage(
-                        source: ImageSource.camera,
-                        onPicked: onPicked,
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ],
+                const SizedBox(height: 22),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _sourceOption(
+                      icon: Icons.photo_library_outlined,
+                      label: 'Gallery',
+                      onTap: () {
+                        Navigator.pop(context);
+                        _pickImage(
+                          source: ImageSource.gallery,
+                          onPicked: onPicked,
+                        );
+                      },
+                    ),
+                    _sourceOption(
+                      icon: Icons.camera_alt_outlined,
+                      label: 'Camera',
+                      onTap: () {
+                        Navigator.pop(context);
+                        _pickImage(
+                          source: ImageSource.camera,
+                          onPicked: onPicked,
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -154,19 +201,18 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: AppTheme.mutedColor.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Icon(icon, size: 32, color: AppTheme.secondaryColor),
+            width: 78,
+            height: 78,
+            decoration: _glassTileDecoration(selected: false, radius: 24),
+            child: Icon(icon, size: 30, color: AuthColors.ink),
           ),
           const SizedBox(height: 8),
           Text(
             label,
-            style: TextStyle(
-              fontWeight: FontWeight.w500,
-              color: AppTheme.textSecondary,
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+              color: AuthColors.ink,
             ),
           ),
         ],
@@ -195,9 +241,7 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
       String? faceUrl;
       if (_facePhoto != null) {
         final path = 'faces/$userId.jpg';
-        await client.storage
-            .from('avatars')
-            .upload(
+        await client.storage.from('avatars').upload(
           path,
           _facePhoto!,
           fileOptions: const FileOptions(upsert: true),
@@ -208,9 +252,7 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
       String? bodyUrl;
       if (_bodyPhoto != null) {
         final path = 'bodies/$userId.jpg';
-        await client.storage
-            .from('avatars')
-            .upload(
+        await client.storage.from('avatars').upload(
           path,
           _bodyPhoto!,
           fileOptions: const FileOptions(upsert: true),
@@ -218,9 +260,7 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
         bodyUrl = client.storage.from('avatars').getPublicUrl(path);
       }
 
-      await client
-          .from('users')
-          .update({
+      await client.from('users').update({
         'gender': _gender,
         'username': _usernameController.text.trim(),
         'date_of_birth': _dateOfBirth!.toIso8601String().split('T').first,
@@ -228,22 +268,13 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
         if (faceUrl != null) 'face_photo_url': faceUrl,
         if (bodyUrl != null) 'body_photo_url': bodyUrl,
         'onboarding_completed': true,
-      })
-          .eq('id', userId);
+      }).eq('id', userId);
 
       if (mounted) {
         context.read<AuthBloc>().add(AuthCheckRequested());
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Something went wrong: $e'),
-            backgroundColor: AppTheme.secondaryColor,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
+      if (mounted) showAuthError(context, 'Something went wrong: $e');
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -258,6 +289,7 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
       final available = await _isUsernameAvailable(
         _usernameController.text.trim(),
       );
+      if (!mounted) return;
       setState(() => _isBusy = false);
       if (!available) {
         setState(() => _usernameError = 'That username is already taken');
@@ -279,191 +311,427 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppTheme.backgroundColor,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Row(
-                children: [
-                  if (_step > 0)
-                    GestureDetector(
-                      onTap: () => _goTo(_step - 1),
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: AppTheme.mutedColor.withValues(alpha: 0.8),
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          size: 16,
-                          color: AppTheme.secondaryColor,
-                        ),
-                      ),
-                    ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Row(
-                      children: List.generate(_totalSteps, (i) {
-                        final active = i <= _step;
-                        return Expanded(
-                          child: Container(
-                            margin: const EdgeInsets.symmetric(horizontal: 2),
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: active
-                                  ? AppTheme.primaryColor
-                                  : AppTheme.mutedColor.withValues(
-                                alpha: 0.5,
-                              ),
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                          ),
-                        );
-                      }),
+  void _skip() {
+    if (_step < _totalSteps - 1) {
+      _goTo(_step + 1);
+    } else {
+      _submitOnboarding();
+    }
+  }
+
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 46,
+            height: 46,
+            child: _step > 0
+                ? AuthGlassIconButton(
+              icon: Icons.arrow_back_rounded,
+              onTap: () => _goTo(_step - 1),
+            )
+                : null,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Row(
+              children: List.generate(_totalSteps, (i) {
+                final active = i <= _step;
+                return Expanded(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 350),
+                    curve: Curves.easeOut,
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: active
+                          ? AuthColors.ink
+                          : AuthColors.ink.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(3),
                     ),
                   ),
-                  if (_step == 0) ...[
-                    const SizedBox(width: 12),
-                    GestureDetector(
-                      onTap: () => context.read<AuthBloc>().add(AuthLogoutRequested()),
-                      child: Text(
-                        'Log out',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+                );
+              }),
             ),
-            Expanded(
-              child: PageView(
-                controller: _controller,
-                physics: const NeverScrollableScrollPhysics(),
-                children: [
-                  _GenderStep(
-                    selected: _gender,
-                    onSelected: (g) => setState(() => _gender = g),
-                  ),
-                  _UsernameStep(
-                    controller: _usernameController,
-                    error: _usernameError,
-                    onChanged: (_) {
-                      if (_usernameError != null) {
-                        setState(() => _usernameError = null);
-                      } else {
-                        setState(() {});
-                      }
-                    },
-                  ),
-                  _BirthdateStep(
-                    value: _dateOfBirth,
-                    onChanged: (d) => setState(() => _dateOfBirth = d),
-                  ),
-                  _StyleStep(
-                    selected: _selectedStyles,
-                    onToggle: (style) => setState(() {
-                      _selectedStyles.contains(style)
-                          ? _selectedStyles.remove(style)
-                          : _selectedStyles.add(style);
-                    }),
-                  ),
-                  _PhotoStep(
-                    title: 'Face Pic',
-                    subtitle:
-                    'Add a clear photo of your face — this helps us build your avatar for virtual try-on.',
-                    photo: _facePhoto,
-                    onTap: () => _showImageSourceSheet(
-                          (f) => setState(() => _facePhoto = f),
-                    ),
-                    skippable: false,
-                  ),
-                  _PhotoStep(
-                    title: 'Body Pic',
-                    subtitle:
-                    'Snap a full body photo, head to toe, with nobody else in the frame.',
-                    photo: _bodyPhoto,
-                    onTap: () => _showImageSourceSheet(
-                          (f) => setState(() => _bodyPhoto = f),
-                    ),
-                    skippable: true,
-                  ),
-                  const _PermissionStep(
-                    icon: Icons.notifications_active_rounded,
-                    title: 'Get notified about\ndaily outfit tips',
-                    subtitle:
-                    'We\'ll send you gentle reminders and styling suggestions — you can turn this off anytime.',
-                    mockIcon: Icons.auto_awesome_rounded,
-                    mockTitle: 'Smart Wardrobe',
-                    mockSubtitle: '✨ Try a boho look today',
-                  ),
-                  const _PermissionStep(
-                    icon: Icons.location_on_rounded,
-                    title: 'Dress for the\nweather near you',
-                    subtitle:
-                    'We use your location to suggest outfits that match the weather. Skip if you\'d rather not share it.',
-                    mockIcon: Icons.wb_sunny_rounded,
-                    mockTitle: 'Today near you',
-                    mockSubtitle: '22°C · Sunny, light layers work best',
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-              child: SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
-                  onPressed: (_canContinue && !_isBusy)
-                      ? _onContinuePressed
-                      : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primaryColor,
-                    disabledBackgroundColor: AppTheme.mutedColor,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: _isBusy
-                      ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                      : Text(
-                    _step < _totalSteps - 1 ? 'Continue' : 'Finish',
-                    style: const TextStyle(
-                      fontSize: 16,
+          ),
+          SizedBox(
+            width: 60,
+            child: _step == 0
+                ? Align(
+              alignment: Alignment.centerRight,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () =>
+                    context.read<AuthBloc>().add(AuthLogoutRequested()),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'Log out',
+                    style: TextStyle(
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: Colors.white,
+                      color: AuthColors.muted,
                     ),
                   ),
                 ),
               ),
+            )
+                : null,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBottom() {
+    final enabled = _canContinue && !_isBusy;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 6, 24, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedOpacity(
+            duration: const Duration(milliseconds: 250),
+            opacity: _canContinue ? 1 : 0.4,
+            child: IgnorePointer(
+              ignoring: !enabled,
+              child: AuthPrimaryButton(
+                label: _step == _totalSteps - 1 && false
+                    ? 'Finish'
+                    : _buttonLabel,
+                loading: _isBusy,
+                onPressed: _onContinuePressed,
+              ),
             ),
-          ],
+          ),
+          if (_canSkip)
+            TextButton(
+              onPressed: _isBusy ? null : _skip,
+              style: TextButton.styleFrom(
+                foregroundColor: AuthColors.muted,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+              child: Text(
+                _skipLabel,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            )
+          else
+            const SizedBox(height: 12),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AuthColors.base,
+      body: AuthBackdrop(
+        child: SafeArea(
+          child: Column(
+            children: [
+              _buildHeader(),
+              Expanded(
+                child: PageView(
+                  controller: _controller,
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: [
+                    AuthFadeIn(
+                      child: _GenderStep(
+                        selected: _gender,
+                        onSelected: (g) => setState(() => _gender = g),
+                      ),
+                    ),
+                    AuthFadeIn(
+                      child: _UsernameStep(
+                        controller: _usernameController,
+                        error: _usernameError,
+                        onChanged: (_) {
+                          if (_usernameError != null) {
+                            setState(() => _usernameError = null);
+                          } else {
+                            setState(() {});
+                          }
+                        },
+                      ),
+                    ),
+                    AuthFadeIn(
+                      child: _BirthdateStep(
+                        value: _dateOfBirth,
+                        onChanged: (d) => setState(() => _dateOfBirth = d),
+                      ),
+                    ),
+                    AuthFadeIn(
+                      child: _StyleStep(
+                        selected: _selectedStyles,
+                        onToggle: (style) => setState(() {
+                          _selectedStyles.contains(style)
+                              ? _selectedStyles.remove(style)
+                              : _selectedStyles.add(style);
+                        }),
+                      ),
+                    ),
+                    AuthFadeIn(
+                      child: _PhotoStep(
+                        step: 4,
+                        title: 'Face pic',
+                        subtitle:
+                        'Add a clear photo of your face. It helps us build your avatar for virtual try-on.',
+                        guideIcon: Icons.face_retouching_natural_rounded,
+                        tips: const [
+                          'Good light',
+                          'Face the camera',
+                          'No filters',
+                        ],
+                        photo: _facePhoto,
+                        onTap: () => _showImageSourceSheet(
+                              (f) => setState(() => _facePhoto = f),
+                        ),
+                        skippable: false,
+                      ),
+                    ),
+                    AuthFadeIn(
+                      child: _PhotoStep(
+                        step: 5,
+                        title: 'Body pic',
+                        subtitle:
+                        'Snap a full body photo, head to toe, with nobody else in the frame.',
+                        guideIcon: Icons.accessibility_new_rounded,
+                        tips: const [
+                          'Full length',
+                          'Fitted clothes',
+                          'Plain background',
+                        ],
+                        photo: _bodyPhoto,
+                        onTap: () => _showImageSourceSheet(
+                              (f) => setState(() => _bodyPhoto = f),
+                        ),
+                        skippable: true,
+                      ),
+                    ),
+                    const AuthFadeIn(
+                      child: _PermissionStep(
+                        step: 6,
+                        icon: Icons.notifications_active_rounded,
+                        title: 'Get notified about daily outfit tips',
+                        subtitle:
+                        'We\'ll send gentle reminders and styling suggestions. You can turn this off anytime.',
+                        mockIcon: Icons.auto_awesome_rounded,
+                        mockTitle: 'Smart Wardrobe',
+                        mockSubtitle: 'Try a boho look today ✨',
+                      ),
+                    ),
+                    const AuthFadeIn(
+                      child: _PermissionStep(
+                        step: 7,
+                        icon: Icons.location_on_rounded,
+                        title: 'Dress for the weather near you',
+                        subtitle:
+                        'We use your location to suggest outfits that match the weather. Skip if you\'d rather not share it.',
+                        mockIcon: Icons.wb_sunny_rounded,
+                        mockTitle: 'Today near you',
+                        mockSubtitle: '22°C · Sunny, light layers work best',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _buildBottom(),
+            ],
+          ),
         ),
       ),
     );
   }
 }
+
+// ───────────────────────── shared helpers ─────────────────────────
+
+/// Non-blurred "glass" tile look (cheap to render, used for lists/choices).
+BoxDecoration _glassTileDecoration({
+  required bool selected,
+  double radius = 20,
+}) {
+  if (selected) {
+    return BoxDecoration(
+      borderRadius: BorderRadius.circular(radius),
+      gradient: const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFF34343D), Color(0xFF0B0B0E)],
+      ),
+      border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+      boxShadow: [
+        BoxShadow(
+          color: AuthColors.violetGlow.withValues(alpha: 0.4),
+          blurRadius: 22,
+          offset: const Offset(-6, 10),
+        ),
+        BoxShadow(
+          color: AuthColors.pinkGlow.withValues(alpha: 0.35),
+          blurRadius: 22,
+          offset: const Offset(6, 10),
+        ),
+      ],
+    );
+  }
+  return BoxDecoration(
+    borderRadius: BorderRadius.circular(radius),
+    color: Colors.white.withValues(alpha: 0.72),
+    border: Border.all(color: Colors.white.withValues(alpha: 0.95), width: 1.2),
+    boxShadow: const [
+      BoxShadow(
+        color: Color(0x145B3FA0),
+        blurRadius: 20,
+        offset: Offset(0, 8),
+      ),
+    ],
+  );
+}
+
+InputDecoration _glassInputDecoration({
+  String? hint,
+  String? errorText,
+  String? prefixText,
+  Widget? suffixIcon,
+}) {
+  OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(18),
+    borderSide: BorderSide(color: c, width: w),
+  );
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: TextStyle(color: AuthColors.muted.withValues(alpha: 0.65)),
+    errorText: errorText,
+    errorStyle: const TextStyle(color: AuthColors.error, fontSize: 12),
+    prefixText: prefixText,
+    prefixStyle: const TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.w600,
+      color: AuthColors.muted,
+    ),
+    suffixIcon: suffixIcon,
+    counterText: '',
+    filled: true,
+    fillColor: Colors.white.withValues(alpha: 0.7),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+    border: border(Colors.white),
+    enabledBorder: border(Colors.white.withValues(alpha: 0.95)),
+    focusedBorder: border(AuthColors.ink, 1.3),
+    errorBorder: border(AuthColors.error),
+    focusedErrorBorder: border(AuthColors.error, 1.3),
+  );
+}
+
+class _StepScroll extends StatelessWidget {
+  final List<Widget> children;
+  const _StepScroll({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      ),
+    );
+  }
+}
+
+class _StepHeader extends StatelessWidget {
+  final int step;
+  final String title;
+  final String? subtitle;
+
+  const _StepHeader({required this.step, required this.title, this.subtitle});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 26),
+        Text(
+          'STEP ${step + 1} / $_kTotalSteps',
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 1.6,
+            color: AuthColors.muted,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(title, style: AuthText.headline.copyWith(fontSize: 32)),
+        if (subtitle != null) ...[
+          const SizedBox(height: 10),
+          Text(subtitle!, style: AuthText.subtitle),
+        ],
+        const SizedBox(height: 26),
+      ],
+    );
+  }
+}
+
+/// Gentle looping scale/opacity pulse for decorative elements.
+class _Pulse extends StatefulWidget {
+  final Widget child;
+  final double minScale;
+  final double maxScale;
+  final double minOpacity;
+  final Duration duration;
+
+  const _Pulse({
+    required this.child,
+    this.minScale = 0.94,
+    this.maxScale = 1.06,
+    this.minOpacity = 1,
+    this.duration = const Duration(milliseconds: 1700),
+  });
+
+  @override
+  State<_Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, child) {
+        final t = Curves.easeInOut.transform(_c.value);
+        return Opacity(
+          opacity: widget.minOpacity + (1 - widget.minOpacity) * t,
+          child: Transform.scale(
+            scale: widget.minScale + (widget.maxScale - widget.minScale) * t,
+            child: child,
+          ),
+        );
+      },
+      child: widget.child,
+    );
+  }
+}
+
+// ───────────────────────── steps ─────────────────────────
 
 class _GenderStep extends StatelessWidget {
   final String? selected;
@@ -471,63 +739,89 @@ class _GenderStep extends StatelessWidget {
 
   const _GenderStep({required this.selected, required this.onSelected});
 
+  IconData _iconFor(String option) {
+    switch (option) {
+      case 'Woman':
+        return Icons.female_rounded;
+      case 'Man':
+        return Icons.male_rounded;
+      case 'Non-binary':
+        return Icons.transgender_rounded;
+      default:
+        return Icons.lock_outline_rounded;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 24),
-          Text(
-            'What\'s your gender?',
-            style: Theme.of(context).textTheme.displaySmall,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'We ask this to personalize your styling experience.',
-            style: TextStyle(
-              fontSize: 14,
-              color: AppTheme.textSecondary,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 28),
-          ...kGenderOptions.map((option) {
-            final isSelected = selected == option;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: GestureDetector(
-                onTap: () => onSelected(option),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 18,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isSelected ? AppTheme.primaryColor : Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: isSelected
-                          ? AppTheme.primaryColor
-                          : AppTheme.mutedColor.withValues(alpha: 0.8),
+    return _StepScroll(
+      children: [
+        const _StepHeader(
+          step: 0,
+          title: 'What\'s your gender?',
+          subtitle: 'We ask this to personalize your styling experience.',
+        ),
+        ...kGenderOptions.map((option) {
+          final isSelected = selected == option;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: GestureDetector(
+              onTap: () => onSelected(option),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOut,
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 16,
+                ),
+                decoration: _glassTileDecoration(selected: isSelected),
+                child: Row(
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isSelected
+                            ? Colors.white.withValues(alpha: 0.15)
+                            : AuthColors.ink.withValues(alpha: 0.06),
+                      ),
+                      child: Icon(
+                        _iconFor(option),
+                        size: 22,
+                        color: isSelected ? Colors.white : AuthColors.ink,
+                      ),
                     ),
-                  ),
-                  child: Text(
-                    option,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: isSelected ? Colors.white : AppTheme.textPrimary,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        option,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: isSelected ? Colors.white : AuthColors.ink,
+                        ),
+                      ),
                     ),
-                  ),
+                    AnimatedScale(
+                      duration: const Duration(milliseconds: 250),
+                      curve: Curves.easeOutBack,
+                      scale: isSelected ? 1 : 0,
+                      child: const Icon(
+                        Icons.check_circle_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            );
-          }),
-        ],
-      ),
+            ),
+          );
+        }),
+      ],
     );
   }
 }
@@ -545,39 +839,51 @@ class _UsernameStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 24),
-          Text(
-            'Create a username',
-            style: Theme.of(context).textTheme.displaySmall,
+    final valid =
+        error == null && _usernameRegex.hasMatch(controller.text.trim());
+    return _StepScroll(
+      children: [
+        const _StepHeader(
+          step: 1,
+          title: 'Create a username',
+          subtitle: 'You can change this anytime.',
+        ),
+        TextField(
+          controller: controller,
+          onChanged: onChanged,
+          maxLength: 30,
+          autocorrect: false,
+          cursorColor: AuthColors.ink,
+          style: const TextStyle(fontSize: 16, color: AuthColors.ink),
+          decoration: _glassInputDecoration(
+            hint: 'username',
+            errorText: error,
+            prefixText: '@ ',
+            suffixIcon: valid
+                ? const Icon(
+              Icons.check_circle_rounded,
+              color: AuthColors.ink,
+              size: 22,
+            )
+                : null,
           ),
-          const SizedBox(height: 8),
-          Text(
-            'You can change this anytime.',
-            style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
-          ),
-          const SizedBox(height: 24),
-          TextField(
-            controller: controller,
-            onChanged: onChanged,
-            maxLength: 30,
-            style: TextStyle(fontSize: 16, color: AppTheme.textPrimary),
-            decoration: InputDecoration(
-              hintText: 'username',
-              errorText: error,
-              counterText: '${controller.text.length}/30',
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Lowercase letters (a-z), numbers, dots and underscores.',
+                style: TextStyle(fontSize: 12, color: AuthColors.muted),
+              ),
             ),
-          ),
-          Text(
-            'Only lowercase letters (a-z), numbers, dots and underscores.',
-            style: TextStyle(fontSize: 12, color: AppTheme.textLight),
-          ),
-        ],
-      ),
+            Text(
+              '${controller.text.length}/30',
+              style: const TextStyle(fontSize: 12, color: AuthColors.muted),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -590,75 +896,88 @@ class _BirthdateStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 24),
-          Text(
-            'Add your date of birth',
-            style: Theme.of(context).textTheme.displaySmall,
-          ),
-          const SizedBox(height: 10),
-          Text(
-            "This won't be part of your profile, but we need to make sure you're at least 13 years old.",
-            style: TextStyle(
-              fontSize: 14,
-              color: AppTheme.textSecondary,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 28),
-          GestureDetector(
-            onTap: () async {
-              final picked = await showDatePicker(
-                context: context,
-                initialDate:
-                value ?? DateTime.now().subtract(const Duration(days: 6570)),
-                firstDate: DateTime(1940),
-                lastDate: DateTime.now(),
-              );
-              if (picked != null) onChanged(picked);
-            },
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 18,
-              ),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: AppTheme.mutedColor.withValues(alpha: 0.8),
+    final tooYoung = value != null && !_isAtLeast13(value!);
+    return _StepScroll(
+      children: [
+        const _StepHeader(
+          step: 2,
+          title: 'Add your date of birth',
+          subtitle:
+          'This won\'t be part of your profile. We just need to make sure you\'re at least 13 years old.',
+        ),
+        GestureDetector(
+          onTap: () async {
+            final picked = await showDatePicker(
+              context: context,
+              initialDate:
+              value ?? DateTime.now().subtract(const Duration(days: 6570)),
+              firstDate: DateTime(1940),
+              lastDate: DateTime.now(),
+              builder: (context, child) => Theme(
+                data: Theme.of(context).copyWith(
+                  colorScheme: const ColorScheme.light(
+                    primary: AuthColors.ink,
+                    onPrimary: Colors.white,
+                    surface: Colors.white,
+                    onSurface: AuthColors.ink,
+                  ),
                 ),
+                child: child!,
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
+            );
+            if (picked != null) onChanged(picked);
+          },
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            decoration: _glassTileDecoration(selected: false),
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AuthColors.ink,
+                  ),
+                  child: const Icon(
+                    Icons.cake_outlined,
+                    size: 20,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
                     value == null
                         ? 'Select a date'
-                        : '${value!.day}/${value!.month}/${value!.year}',
+                        : '${value!.day} ${_kMonths[value!.month - 1]} ${value!.year}',
                     style: TextStyle(
                       fontSize: 16,
+                      fontWeight:
+                      value == null ? FontWeight.w400 : FontWeight.w600,
                       color: value == null
-                          ? AppTheme.textLight
-                          : AppTheme.textPrimary,
+                          ? AuthColors.muted.withValues(alpha: 0.8)
+                          : AuthColors.ink,
                     ),
                   ),
-                  const Icon(
-                    Icons.calendar_today_rounded,
-                    size: 18,
-                    color: AppTheme.secondaryColor,
-                  ),
-                ],
-              ),
+                ),
+                const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: AuthColors.muted,
+                ),
+              ],
             ),
           ),
+        ),
+        if (tooYoung) ...[
+          const SizedBox(height: 12),
+          const Text(
+            'You must be at least 13 years old to use Smart Wardrobe.',
+            style: TextStyle(fontSize: 12, color: AuthColors.error),
+          ),
         ],
-      ),
+      ],
     );
   }
 }
@@ -671,129 +990,166 @@ class _StyleStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 24),
-          Text(
-            'Which styles do you like?',
-            style: Theme.of(context).textTheme.displaySmall,
+    return _StepScroll(
+      children: [
+        const _StepHeader(
+          step: 3,
+          title: 'Which styles do you like?',
+          subtitle: 'Pick as many as you like.',
+        ),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            childAspectRatio: 0.82,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
           ),
-          const SizedBox(height: 8),
-          Text(
-            'You can pick as many as you like.',
-            style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
-          ),
-          const SizedBox(height: 20),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              childAspectRatio: 0.78,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-            ),
-            itemCount: kStyleOptions.length,
-            itemBuilder: (context, index) {
-              final style = kStyleOptions[index];
-              final name = style['name'] as String;
-              final asset = style['asset'] as String;
-              final isSelected = selected.contains(name);
-              return GestureDetector(
-                onTap: () => onToggle(name),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(18),
-                              child: Image.asset(
-                                asset,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stack) =>
-                                    Container(
-                                      color: AppTheme.mutedColor.withValues(
-                                        alpha: 0.4,
-                                      ),
-                                      child: const Icon(
-                                        Icons.checkroom_rounded,
-                                        color: AppTheme.textLight,
-                                        size: 32,
-                                      ),
-                                    ),
-                              ),
-                            ),
-                          ),
-                          Positioned.fill(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(
-                                  color: isSelected
-                                      ? AppTheme.primaryColor
-                                      : Colors.transparent,
-                                  width: 3,
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (isSelected)
-                            Positioned(
-                              top: 8,
-                              right: 8,
-                              child: Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: const BoxDecoration(
-                                  color: AppTheme.primaryColor,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.check_rounded,
-                                  size: 14,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      name,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.textPrimary,
-                      ),
+          itemCount: kStyleOptions.length,
+          itemBuilder: (context, index) {
+            final style = kStyleOptions[index];
+            final name = style['name'] as String;
+            final asset = style['asset'] as String;
+            final isSelected = selected.contains(name);
+            return GestureDetector(
+              onTap: () => onToggle(name),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOut,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: isSelected ? Colors.white : Colors.transparent,
+                    width: 3,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: isSelected
+                          ? AuthColors.violetGlow.withValues(alpha: 0.45)
+                          : const Color(0x155B3FA0),
+                      blurRadius: isSelected ? 24 : 14,
+                      offset: const Offset(0, 8),
                     ),
                   ],
                 ),
-              );
-            },
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(21),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.asset(
+                        asset,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stack) => Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [AuthColors.lilac, AuthColors.pink],
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.checkroom_rounded,
+                            color: Colors.white,
+                            size: 36,
+                          ),
+                        ),
+                      ),
+                      // bottom gradient for the label
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: 90,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.black.withValues(alpha: 0),
+                                Colors.black.withValues(alpha: 0.65),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 14,
+                        bottom: 12,
+                        child: Text(
+                          name,
+                          style: const TextStyle(
+                            fontFamily: 'serif',
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: 10,
+                        right: 10,
+                        child: AnimatedScale(
+                          duration: const Duration(milliseconds: 260),
+                          curve: Curves.easeOutBack,
+                          scale: isSelected ? 1 : 0,
+                          child: Container(
+                            padding: const EdgeInsets.all(5),
+                            decoration: const BoxDecoration(
+                              color: AuthColors.ink,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.check_rounded,
+                              size: 15,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 14),
+        Center(
+          child: Text(
+            selected.isEmpty
+                ? 'Select at least one style'
+                : '${selected.length} selected',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AuthColors.muted,
+            ),
           ),
-          const SizedBox(height: 24),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
 class _PhotoStep extends StatelessWidget {
+  final int step;
   final String title;
   final String subtitle;
+  final IconData guideIcon;
+  final List<String> tips;
   final File? photo;
   final VoidCallback onTap;
   final bool skippable;
 
   const _PhotoStep({
+    required this.step,
     required this.title,
     required this.subtitle,
+    required this.guideIcon,
+    required this.tips,
     required this.photo,
     required this.onTap,
     required this.skippable,
@@ -801,89 +1157,194 @@ class _PhotoStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 24),
-          Text(title, style: Theme.of(context).textTheme.displaySmall),
-          const SizedBox(height: 8),
-          Text(
-            subtitle,
-            style: TextStyle(
-              fontSize: 14,
-              color: AppTheme.textSecondary,
-              height: 1.4,
+    return _StepScroll(
+      children: [
+        _StepHeader(step: step, title: title, subtitle: subtitle),
+        GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: double.infinity,
+            height: 320,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(30),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x225B3FA0),
+                  blurRadius: 30,
+                  offset: Offset(0, 14),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 24),
-          GestureDetector(
-            onTap: onTap,
-            child: Container(
-              width: double.infinity,
-              height: 340,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: AppTheme.mutedColor.withValues(alpha: 0.8),
-                ),
-              ),
-              child: photo != null
-                  ? ClipRRect(
-                borderRadius: BorderRadius.circular(24),
-                child: Image.file(
-                  photo!,
-                  width: double.infinity,
-                  height: double.infinity,
-                  fit: BoxFit.cover,
-                ),
-              )
-                  : Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+            child: photo != null
+                ? ClipRRect(
+              borderRadius: BorderRadius.circular(30),
+              child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: AppTheme.mutedColor.withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: const Icon(
-                      Icons.add_a_photo_outlined,
-                      size: 36,
-                      color: AppTheme.secondaryColor,
+                  Image.file(photo!, fit: BoxFit.cover),
+                  Positioned(
+                    bottom: 14,
+                    right: 14,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.refresh_rounded,
+                            size: 14,
+                            color: Colors.white,
+                          ),
+                          SizedBox(width: 6),
+                          Text(
+                            'Change',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Tap to add photo',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: AppTheme.textSecondary,
+                ],
+              ),
+            )
+                : GlassPanel(
+              radius: 30,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Positioned.fill(
+                    child: Center(
+                      child: Icon(
+                        guideIcon,
+                        size: 190,
+                        color: AuthColors.ink.withValues(alpha: 0.06),
+                      ),
                     ),
+                  ),
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _Pulse(
+                        child: Container(
+                          width: 76,
+                          height: 76,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Color(0xFF34343D),
+                                Color(0xFF0B0B0E),
+                              ],
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AuthColors.violetGlow
+                                    .withValues(alpha: 0.45),
+                                blurRadius: 22,
+                                offset: const Offset(-4, 10),
+                              ),
+                              BoxShadow(
+                                color: AuthColors.pinkGlow
+                                    .withValues(alpha: 0.4),
+                                blurRadius: 22,
+                                offset: const Offset(4, 10),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.add_a_photo_outlined,
+                            size: 30,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      const Text(
+                        'Tap to add photo',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AuthColors.ink,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
           ),
-          if (skippable) ...[
-            const SizedBox(height: 12),
-            Center(
-              child: Text(
-                'You can skip this and add it later from your profile.',
-                style: TextStyle(fontSize: 12, color: AppTheme.textLight),
+        ),
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: tips
+              .map(
+                (t) => Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 7,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.65),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.95),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.check_rounded,
+                    size: 13,
+                    color: AuthColors.ink,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    t,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AuthColors.ink,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          )
+              .toList(),
+        ),
+        if (skippable) ...[
+          const SizedBox(height: 14),
+          const Text(
+            'You can skip this and add it later from your profile.',
+            style: TextStyle(fontSize: 12, color: AuthColors.muted),
+          ),
         ],
-      ),
+      ],
     );
   }
 }
 
 class _PermissionStep extends StatelessWidget {
+  final int step;
   final IconData icon;
   final String title;
   final String subtitle;
@@ -892,6 +1353,7 @@ class _PermissionStep extends StatelessWidget {
   final String mockSubtitle;
 
   const _PermissionStep({
+    required this.step,
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -902,95 +1364,122 @@ class _PermissionStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 16),
-          Center(
-            child: SizedBox(
-              width: 150,
-              height: 150,
-              child: Stack(
-                alignment: Alignment.center,
-                clipBehavior: Clip.none,
-                children: [
-                  DashedRing(
-                    size: 138,
-                    color: AppTheme.primaryColor.withValues(alpha: 0.4),
-                  ),
-                  Container(
-                    width: 88,
-                    height: 88,
-                    decoration: BoxDecoration(
-                      color: AppTheme.mutedColor.withValues(alpha: 0.6),
-                      shape: BoxShape.circle,
+    return _StepScroll(
+      children: [
+        const SizedBox(height: 6),
+        Center(
+          child: SizedBox(
+            width: 210,
+            height: 190,
+            child: Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                // soft glow behind the icon
+                Container(
+                  width: 190,
+                  height: 190,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        AuthColors.violetGlow.withValues(alpha: 0.35),
+                        AuthColors.violetGlow.withValues(alpha: 0),
+                      ],
                     ),
-                    child: Icon(icon, size: 38, color: AppTheme.secondaryColor),
                   ),
-                  Positioned(
-                    top: 4,
-                    right: 10,
-                    child: Icon(
+                ),
+                _Pulse(
+                  minScale: 0.97,
+                  maxScale: 1.04,
+                  duration: const Duration(milliseconds: 2200),
+                  child: SizedBox(
+                    width: 108,
+                    height: 108,
+                    child: GlassPanel(
+                      radius: 54,
+                      child: Center(
+                        child: Icon(icon, size: 44, color: AuthColors.ink),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 8,
+                  right: 18,
+                  child: _Pulse(
+                    minScale: 0.7,
+                    maxScale: 1.2,
+                    minOpacity: 0.3,
+                    child: const Icon(
                       Icons.auto_awesome_rounded,
-                      size: 18,
-                      color: AppTheme.secondaryColor.withValues(alpha: 0.7),
+                      size: 22,
+                      color: AuthColors.violetGlow,
                     ),
                   ),
-                  Positioned(
-                    bottom: 10,
-                    left: 6,
-                    child: Icon(
+                ),
+                Positioned(
+                  bottom: 22,
+                  left: 14,
+                  child: _Pulse(
+                    minScale: 0.7,
+                    maxScale: 1.2,
+                    minOpacity: 0.3,
+                    duration: const Duration(milliseconds: 2300),
+                    child: const Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 15,
+                      color: AuthColors.pinkGlow,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 44,
+                  left: 8,
+                  child: _Pulse(
+                    minScale: 0.7,
+                    maxScale: 1.2,
+                    minOpacity: 0.3,
+                    duration: const Duration(milliseconds: 1900),
+                    child: const Icon(
                       Icons.star_rounded,
-                      size: 13,
-                      color: AppTheme.secondaryColor.withValues(alpha: 0.7),
+                      size: 11,
+                      color: AuthColors.violetGlow,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 20),
-          Text(title, style: Theme.of(context).textTheme.displaySmall),
-          const SizedBox(height: 10),
-          Text(
-            subtitle,
-            style: TextStyle(
-              fontSize: 14,
-              color: AppTheme.textSecondary,
-              height: 1.5,
+        ),
+        _StepHeader(step: step, title: title, subtitle: subtitle),
+        // Mock notification slides in with a springy curve
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 900),
+          curve: Curves.easeOutBack,
+          builder: (context, t, child) => Opacity(
+            opacity: t.clamp(0.0, 1.0),
+            child: Transform.translate(
+              offset: Offset(0, 40 * (1 - t)),
+              child: child,
             ),
           ),
-          const SizedBox(height: 28),
-          Transform.rotate(
+          child: Transform.rotate(
             angle: -0.02,
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppTheme.inkColor.withValues(alpha: 0.08),
-                    blurRadius: 14,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
+            child: GlassPanel(
+              radius: 22,
+              padding: const EdgeInsets.all(14),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: AppTheme.highlightColor.withValues(alpha: 0.5),
+                    width: 42,
+                    height: 42,
+                    decoration: const BoxDecoration(
+                      color: AuthColors.ink,
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      mockIcon,
-                      size: 18,
-                      color: AppTheme.secondaryColor,
-                    ),
+                    child: Icon(mockIcon, size: 20, color: Colors.white),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -1002,26 +1491,30 @@ class _PermissionStep extends StatelessWidget {
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
-                            color: AppTheme.textPrimary,
+                            color: AuthColors.ink,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           mockSubtitle,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 12,
-                            color: AppTheme.textSecondary,
+                            color: AuthColors.muted,
                           ),
                         ),
                       ],
                     ),
                   ),
+                  const Text(
+                    'now',
+                    style: TextStyle(fontSize: 11, color: AuthColors.muted),
+                  ),
                 ],
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:mm/core/theme/app_theme.dart';
+import 'package:flutter/services.dart';
+import 'package:mm/features/auth/presentation/widgets/auth_widgets.dart';
 
 const kClothingCategoryGroups = <String, List<Map<String, dynamic>>>{
   'Tops': [
@@ -100,8 +101,92 @@ String? groupForCategory(String? category) {
   return null;
 }
 
-/// Two-level category picker: a compact row of group tiles, then a short
-/// chip list scoped to the selected group — replaces a flat 29-item wrap.
+// ───────────────────────── styling helpers ─────────────────────────
+
+BoxDecoration _glass({double radius = 16}) => BoxDecoration(
+  borderRadius: BorderRadius.circular(radius),
+  color: Colors.white.withValues(alpha: 0.72),
+  border: Border.all(color: Colors.white.withValues(alpha: 0.95), width: 1.2),
+  boxShadow: const [
+    BoxShadow(color: Color(0x145B3FA0), blurRadius: 14, offset: Offset(0, 6)),
+  ],
+);
+
+BoxDecoration _glossyBlack({double radius = 16}) => BoxDecoration(
+  borderRadius: BorderRadius.circular(radius),
+  gradient: const LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFF34343D), Color(0xFF0B0B0E)],
+  ),
+  border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+  boxShadow: [
+    BoxShadow(
+      color: AuthColors.violetGlow.withValues(alpha: 0.35),
+      blurRadius: 14,
+      offset: const Offset(-2, 7),
+    ),
+    BoxShadow(
+      color: AuthColors.pinkGlow.withValues(alpha: 0.3),
+      blurRadius: 14,
+      offset: const Offset(2, 7),
+    ),
+  ],
+);
+
+class _PickerChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  const _PickerChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? Colors.white : AuthColors.ink;
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: selected ? _glossyBlack(radius: 20) : _glass(radius: 20),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 15, color: fg),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: fg,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ───────────────────────── pickers ─────────────────────────
+
+/// Two-level category picker: a row of group tiles, then a short chip list
+/// scoped to the selected group.
 class CategoryPicker extends StatefulWidget {
   final String? selectedCategory;
   final ValueChanged<String> onSelected;
@@ -122,9 +207,8 @@ class _CategoryPickerState extends State<CategoryPicker> {
   @override
   void initState() {
     super.initState();
-    _expandedGroup =
-        groupForCategory(widget.selectedCategory) ??
-            kClothingCategoryGroups.keys.first;
+    _expandedGroup = groupForCategory(widget.selectedCategory) ??
+        kClothingCategoryGroups.keys.first;
   }
 
   @override
@@ -136,37 +220,36 @@ class _CategoryPickerState extends State<CategoryPicker> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          height: 84,
+          height: 96,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            padding: const EdgeInsets.symmetric(vertical: 4),
             itemCount: groups.length,
             separatorBuilder: (_, __) => const SizedBox(width: 10),
             itemBuilder: (context, index) {
               final group = groups[index];
               final selected = group == _expandedGroup;
+              final fg = selected ? Colors.white : AuthColors.ink;
               return GestureDetector(
-                onTap: () => setState(() => _expandedGroup = group),
-                child: Container(
-                  width: 84,
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                  decoration: BoxDecoration(
-                    color: selected ? AppTheme.primaryColor : Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: selected
-                          ? AppTheme.primaryColor
-                          : AppTheme.mutedColor.withValues(alpha: 0.8),
-                    ),
-                  ),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _expandedGroup = group);
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOut,
+                  width: 88,
+                  padding:
+                  const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+                  decoration: selected
+                      ? _glossyBlack(radius: 22)
+                      : _glass(radius: 22),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(
-                        kClothingGroupIcons[group],
-                        size: 22,
-                        color: selected ? Colors.white : AppTheme.textSecondary,
-                      ),
-                      const SizedBox(height: 6),
+                      Icon(kClothingGroupIcons[group], size: 24, color: fg),
+                      const SizedBox(height: 8),
                       Text(
                         group,
                         textAlign: TextAlign.center,
@@ -175,7 +258,8 @@ class _CategoryPickerState extends State<CategoryPicker> {
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
-                          color: selected ? Colors.white : AppTheme.textPrimary,
+                          height: 1.15,
+                          color: fg,
                         ),
                       ),
                     ],
@@ -186,39 +270,21 @@ class _CategoryPickerState extends State<CategoryPicker> {
           ),
         ),
         const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: items.map((item) {
-            final name = item['name'] as String;
-            final selected = widget.selectedCategory == name;
-            return GestureDetector(
-              onTap: () => widget.onSelected(name),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: selected ? AppTheme.inkColor : Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: selected
-                        ? AppTheme.inkColor
-                        : AppTheme.mutedColor.withValues(alpha: 0.8),
-                  ),
-                ),
-                child: Text(
-                  name,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? Colors.white : AppTheme.textPrimary,
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 250),
+          child: Wrap(
+            key: ValueKey(_expandedGroup),
+            spacing: 8,
+            runSpacing: 8,
+            children: items.map((item) {
+              final name = item['name'] as String;
+              return _PickerChip(
+                label: name,
+                selected: widget.selectedCategory == name,
+                onTap: () => widget.onSelected(name),
+              );
+            }).toList(),
+          ),
         ),
       ],
     );
@@ -239,9 +305,11 @@ class ColorPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 74,
+      height: 86,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        padding: const EdgeInsets.symmetric(vertical: 6),
         itemCount: kClothingColors.length,
         separatorBuilder: (_, __) => const SizedBox(width: 12),
         itemBuilder: (context, index) {
@@ -249,32 +317,65 @@ class ColorPicker extends StatelessWidget {
           final name = color['name'] as String;
           final swatch = color['swatch'] as Color;
           final selected = selectedColor == name;
+          final lightSwatch = swatch.computeLuminance() > 0.6;
           return GestureDetector(
-            onTap: () => onSelected(selected ? null : name),
-            child: Column(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: swatch,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: selected ? AppTheme.primaryColor : AppTheme.mutedColor,
-                      width: selected ? 3 : 1.5,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onSelected(selected ? null : name);
+            },
+            child: SizedBox(
+              width: 52,
+              child: Column(
+                children: [
+                  AnimatedScale(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOutBack,
+                    scale: selected ? 1.1 : 1,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: swatch,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: selected
+                              ? AuthColors.ink
+                              : Colors.black.withValues(alpha: 0.1),
+                          width: selected ? 2.5 : 1,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: swatch.withValues(
+                              alpha: selected ? 0.55 : 0.25,
+                            ),
+                            blurRadius: selected ? 16 : 8,
+                            offset: const Offset(0, 5),
+                          ),
+                        ],
+                      ),
+                      child: selected
+                          ? Icon(
+                        Icons.check_rounded,
+                        size: 20,
+                        color: lightSwatch ? AuthColors.ink : Colors.white,
+                      )
+                          : null,
                     ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  name,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? AppTheme.textPrimary : AppTheme.textSecondary,
+                  const SizedBox(height: 8),
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected ? AuthColors.ink : AuthColors.muted,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           );
         },
@@ -297,50 +398,95 @@ class SeasonPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 44,
+      height: 52,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        padding: const EdgeInsets.symmetric(vertical: 4),
         itemCount: kClothingSeasons.length,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final season = kClothingSeasons[index];
           final selected = selectedSeason == season;
-          return GestureDetector(
+          return _PickerChip(
+            label: season,
+            icon: seasonIcon(season),
+            selected: selected,
             onTap: () => onSelected(selected ? null : season),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: selected ? AppTheme.primaryColor : Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: selected
-                      ? AppTheme.primaryColor
-                      : AppTheme.mutedColor.withValues(alpha: 0.8),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    seasonIcon(season),
-                    size: 16,
-                    color: selected ? Colors.white : AppTheme.secondaryColor,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    season,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: selected ? Colors.white : AppTheme.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
           );
         },
+      ),
+    );
+  }
+}
+
+BoxDecoration _pickerGlass({double radius = 18}) => BoxDecoration(
+  borderRadius: BorderRadius.circular(radius),
+  color: Colors.white.withValues(alpha: 0.72),
+  border: Border.all(color: Colors.white.withValues(alpha: 0.95), width: 1.2),
+  boxShadow: const [
+    BoxShadow(color: Color(0x145B3FA0), blurRadius: 16, offset: Offset(0, 6)),
+  ],
+);
+
+BoxDecoration _pickerSelected({double radius = 18}) => BoxDecoration(
+  borderRadius: BorderRadius.circular(radius),
+  gradient: const LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFF34343D), Color(0xFF0B0B0E)],
+  ),
+  boxShadow: [
+    BoxShadow(
+      color: AuthColors.violetGlow.withValues(alpha: 0.35),
+      blurRadius: 14,
+      offset: const Offset(0, 6),
+    ),
+  ],
+);
+
+/// Glass pill: white glass when idle, glossy black when selected.
+class GlassChoiceChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  const GlassChoiceChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? Colors.white : AuthColors.ink;
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+        height: 38,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: selected ? _pickerSelected(radius: 19) : _pickerGlass(radius: 19),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 15, color: fg),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,8 +1,8 @@
-import 'dart:math';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:mm/core/theme/app_theme.dart';
+import 'package:mm/features/auth/presentation/widgets/auth_widgets.dart';
 import 'package:mm/features/wardrobe/domain/entities/clothing_item.dart';
 import 'package:mm/features/wardrobe/presentation/bloc/wardrobe_bloc/wardrobe_bloc.dart';
 import 'package:mm/features/wardrobe/presentation/widgets/clothing_pickers.dart';
@@ -10,25 +10,34 @@ import 'package:mm/features/wardrobe/presentation/widgets/clothing_pickers.dart'
 String _weatherNote(String? season) {
   switch (season) {
     case 'Summer':
-      return 'Best worn on warm, sunny days — light and breathable.';
+      return 'Best on warm, sunny days. Light and breathable.';
     case 'Winter':
-      return 'Great for cold weather — keeps you warm and cozy.';
+      return 'Great for cold weather. Keeps you warm and cozy.';
     case 'Spring/Fall':
       return 'Perfect for mild, transitional weather.';
     case 'All Season':
       return 'Versatile enough to wear all year round.';
     default:
-      return 'Season not set yet — add one to get styling tips.';
+      return 'No season set yet. Add one to get styling tips.';
   }
 }
 
 Color? _swatchFor(String? colorName) {
-  final match = kClothingColors.firstWhere(
-        (c) => c['name'] == colorName,
-    orElse: () => const {},
-  );
-  return match['swatch'] as Color?;
+  if (colorName == null) return null;
+  for (final c in kClothingColors) {
+    if (c['name'] == colorName) return c['swatch'] as Color;
+  }
+  return null;
 }
+
+BoxDecoration _tileDecoration({double radius = 24}) => BoxDecoration(
+  borderRadius: BorderRadius.circular(radius),
+  color: Colors.white.withValues(alpha: 0.75),
+  border: Border.all(color: Colors.white.withValues(alpha: 0.95), width: 1.2),
+  boxShadow: const [
+    BoxShadow(color: Color(0x145B3FA0), blurRadius: 18, offset: Offset(0, 8)),
+  ],
+);
 
 class ClothingDetailPage extends StatelessWidget {
   final String userId;
@@ -57,281 +66,255 @@ class ClothingDetailPage extends StatelessWidget {
           final match = state.clothingItems.where((e) => e.id == item.id);
           if (match.isNotEmpty) current = match.first;
         }
+        final group = groupForCategory(current.category) ?? 'Other';
+        final swatch = _swatchFor(current.color);
 
-        return Scaffold(
-          backgroundColor: const Color(0xFFFBF3E7), // warm journal paper
-          body: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _circleButton(
-                        icon: Icons.arrow_back_ios_new_rounded,
-                        onTap: () => Navigator.pop(context),
-                      ),
-                      _circleButton(
-                        icon: current.isFavorite
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                        iconColor: current.isFavorite
-                            ? AppTheme.primaryColor
-                            : AppTheme.textPrimary,
-                        onTap: () {
-                          context.read<WardrobeBloc>().add(
-                            WardrobeToggleFavoriteEvent(
-                              userId: userId,
-                              itemId: current.id,
-                              isFavorite: !current.isFavorite,
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-
-                  Center(
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Container(
-                          width: 260,
-                          padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(24),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppTheme.inkColor.withValues(
-                                  alpha: 0.10,
-                                ),
-                                blurRadius: 20,
-                                offset: const Offset(0, 10),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            children: [
-                              Icon(
-                                Icons.checkroom_rounded,
-                                size: 34,
-                                color: AppTheme.secondaryColor.withValues(
-                                  alpha: 0.5,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(16),
-                                child: CachedNetworkImage(
-                                  imageUrl: current.imageUrl,
-                                  height: 220,
-                                  width: double.infinity,
-                                  fit: BoxFit.contain,
-                                  placeholder: (context, url) => Container(
-                                    height: 220,
-                                    color: AppTheme.mutedColor.withValues(
-                                      alpha: 0.3,
-                                    ),
-                                  ),
-                                  errorWidget: (context, url, error) =>
-                                      Container(
-                                        height: 220,
-                                        color: AppTheme.mutedColor,
-                                        child: const Icon(
-                                          Icons.broken_image_outlined,
-                                        ),
-                                      ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Positioned(
-                          top: -14,
-                          left: -10,
-                          child: Transform.rotate(
-                            angle: -pi / 10,
-                            child: Container(
-                              width: 64,
-                              height: 26,
-                              decoration: BoxDecoration(
-                                color: AppTheme.highlightColor.withValues(
-                                  alpha: 0.85,
-                                ),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(
-                                  color: Colors.white,
-                                  width: 2,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-
-                  Text(
-                    current.name,
-                    style: Theme.of(context).textTheme.displaySmall,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    current.category,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.secondaryColor,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  Row(
+        return AuthBackdrop(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
+                child: AuthFadeIn(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Column(
+                      Row(
                         children: [
-                          Container(
-                            width: 56,
-                            height: 56,
-                            decoration: BoxDecoration(
-                              color: current.color != null
-                                  ? _swatchFor(current.color)
-                                  : Colors.white,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: AppTheme.mutedColor,
-                                width: 2,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppTheme.inkColor.withValues(
-                                    alpha: 0.08,
-                                  ),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 4),
+                          AuthGlassIconButton(
+                            icon: Icons.arrow_back_rounded,
+                            onTap: () => Navigator.pop(context),
+                          ),
+                          const Spacer(),
+                          _FavoriteButton(
+                            isFavorite: current.isFavorite,
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              context.read<WardrobeBloc>().add(
+                                WardrobeToggleFavoriteEvent(
+                                  userId: userId,
+                                  itemId: current.id,
+                                  isFavorite: !current.isFavorite,
                                 ),
-                              ],
-                            ),
-                            child: current.color == null
-                                ? const Icon(
-                              Icons.help_outline_rounded,
-                              color: AppTheme.textLight,
-                            )
-                                : null,
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            current.color ?? 'No color',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.textSecondary,
-                            ),
+                              );
+                            },
                           ),
                         ],
                       ),
-                      const SizedBox(width: 24),
-                      Column(
+                      const SizedBox(height: 6),
+                      Center(child: _HangingCard(imageUrl: current.imageUrl)),
+                      const SizedBox(height: 26),
+                      Text(
+                        current.name,
+                        style: AuthText.headline.copyWith(fontSize: 34),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
                         children: [
                           Container(
-                            width: 56,
-                            height: 56,
-                            decoration: BoxDecoration(
-                              color: AppTheme.highlightColor.withValues(
-                                alpha: 0.35,
-                              ),
-                              shape: BoxShape.circle,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 7,
                             ),
-                            child: Icon(
-                              seasonIcon(current.season),
-                              color: AppTheme.secondaryColor,
-                              size: 26,
+                            decoration: BoxDecoration(
+                              color: AuthColors.ink,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              current.category,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(width: 10),
                           Text(
-                            current.season ?? 'No season',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.textSecondary,
+                            group,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AuthColors.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _InfoTile(
+                              label: 'COLOR',
+                              value: current.color ?? 'Not set',
+                              leading: Container(
+                                width: 54,
+                                height: 54,
+                                decoration: BoxDecoration(
+                                  color: swatch ?? Colors.white,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.black.withValues(alpha: 0.12),
+                                    width: 1.5,
+                                  ),
+                                  boxShadow: swatch == null
+                                      ? null
+                                      : [
+                                    BoxShadow(
+                                      color:
+                                      swatch.withValues(alpha: 0.45),
+                                      blurRadius: 16,
+                                      offset: const Offset(0, 6),
+                                    ),
+                                  ],
+                                ),
+                                child: swatch == null
+                                    ? const Icon(
+                                  Icons.help_outline_rounded,
+                                  color: AuthColors.muted,
+                                )
+                                    : null,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _InfoTile(
+                              label: 'SEASON',
+                              value: current.season ?? 'Not set',
+                              leading: Container(
+                                width: 54,
+                                height: 54,
+                                decoration: const BoxDecoration(
+                                  color: AuthColors.ink,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  seasonIcon(current.season),
+                                  color: Colors.white,
+                                  size: 26,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _InfoTile(
+                              label: 'TYPE',
+                              value: group,
+                              leading: Container(
+                                width: 54,
+                                height: 54,
+                                decoration: BoxDecoration(
+                                  color: AuthColors.lilac.withValues(alpha: 0.6),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  kClothingGroupIcons[group] ??
+                                      Icons.category_rounded,
+                                  color: AuthColors.ink,
+                                  size: 26,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(18),
+                        decoration: _tileDecoration(radius: 24),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: AuthColors.sky.withValues(alpha: 0.7),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                seasonIcon(current.season),
+                                size: 20,
+                                color: AuthColors.ink,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'WEATHER FIT',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 1.3,
+                                      color: AuthColors.muted,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    _weatherNote(current.season),
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      height: 1.45,
+                                      color: AuthColors.ink,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 28),
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: AuthPrimaryButton(
+                              label: 'Edit details',
+                              loading: false,
+                              onPressed: () => _openEditSheet(context, current),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 2,
+                            child: GestureDetector(
+                              onTap: () => _confirmDelete(context, current.id),
+                              child: Container(
+                                height: 60,
+                                decoration: _tileDecoration(radius: 30),
+                                child: const Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.delete_outline_rounded,
+                                      size: 20,
+                                      color: AuthColors.error,
+                                    ),
+                                    SizedBox(width: 6),
+                                    Text(
+                                      'Remove',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: AuthColors.error,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ],
                   ),
-                  const SizedBox(height: 24),
-
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: AppTheme.mutedColor.withValues(alpha: 0.6),
-                      ),
-                    ),
-                    child: Text(
-                      _weatherNote(current.season),
-                      style: TextStyle(
-                        fontStyle: FontStyle.italic,
-                        fontSize: 14,
-                        height: 1.5,
-                        color: AppTheme.textPrimary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => _openEditSheet(context, current),
-                          icon: const Icon(Icons.edit_outlined),
-                          label: const Text('Edit'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppTheme.textPrimary,
-                            side: BorderSide(color: AppTheme.mutedColor),
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: () => _confirmDelete(context, current.id),
-                          icon: const Icon(
-                            Icons.delete_outline,
-                            color: Colors.white,
-                          ),
-                          label: const Text(
-                            'Remove',
-                            style: TextStyle(color: Colors.white),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.secondaryColor,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -340,54 +323,29 @@ class ClothingDetailPage extends StatelessWidget {
     );
   }
 
-  Widget _circleButton({
-    required IconData icon,
-    required VoidCallback onTap,
-    Color iconColor = AppTheme.textPrimary,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.95),
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: AppTheme.inkColor.withValues(alpha: 0.08),
-              blurRadius: 8,
-            ),
-          ],
-        ),
-        child: Icon(icon, size: 18, color: iconColor),
-      ),
-    );
-  }
-
   void _confirmDelete(BuildContext context, String itemId) {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Text(
-          "Remove Item?",
+          'Remove item?',
           style: TextStyle(
-            color: AppTheme.textPrimary,
-            fontWeight: FontWeight.w700,
+            fontFamily: 'serif',
+            fontSize: 22,
+            fontWeight: FontWeight.w600,
+            color: AuthColors.ink,
           ),
         ),
-        content: Text(
-          "This will permanently remove this item from your closet.",
-          style: TextStyle(color: AppTheme.textSecondary),
+        content: const Text(
+          'This will permanently remove it from your closet.',
+          style: TextStyle(color: AuthColors.muted),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: Text(
-              "Cancel",
-              style: TextStyle(color: AppTheme.textSecondary),
-            ),
+            child: const Text('Cancel', style: TextStyle(color: AuthColors.muted)),
           ),
           ElevatedButton(
             onPressed: () {
@@ -400,12 +358,11 @@ class ClothingDetailPage extends StatelessWidget {
               );
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.secondaryColor,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
+              backgroundColor: AuthColors.ink,
+              elevation: 0,
+              shape: const StadiumBorder(),
             ),
-            child: const Text("Remove", style: TextStyle(color: Colors.white)),
+            child: const Text('Remove', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -414,9 +371,23 @@ class ClothingDetailPage extends StatelessWidget {
 
   void _openEditSheet(BuildContext context, ClothingItemEntity current) {
     final bloc = context.read<WardrobeBloc>();
+    final nameController = TextEditingController(text: current.name);
     String? color = current.color;
     String? season = current.season;
     String category = current.category;
+
+    Widget label(String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Text(
+        text.toUpperCase(),
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 1.3,
+          color: AuthColors.muted,
+        ),
+      ),
+    );
 
     showModalBottomSheet(
       context: context,
@@ -425,143 +396,304 @@ class ClothingDetailPage extends StatelessWidget {
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (sheetContext, setSheetState) {
-            return Container(
+            return Padding(
               padding: EdgeInsets.fromLTRB(
-                24,
-                24,
-                24,
-                24 + MediaQuery.of(sheetContext).viewInsets.bottom,
+                12,
+                12,
+                12,
+                12 + MediaQuery.of(sheetContext).viewInsets.bottom,
               ),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 20),
-                        decoration: BoxDecoration(
-                          color: AppTheme.mutedColor,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    Text(
-                      "Edit Item",
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    _sheetLabel("Category"),
-                    const SizedBox(height: 10),
-                    CategoryPicker(
-                      selectedCategory: category,
-                      onSelected: (name) => setSheetState(() => category = name),
-                    ),
-                    const SizedBox(height: 20),
-                    _sheetLabel("Color"),
-                    const SizedBox(height: 10),
-                    ColorPicker(
-                      selectedColor: color,
-                      onSelected: (name) => setSheetState(() => color = name),
-                    ),
-                    const SizedBox(height: 20),
-                    _sheetLabel("Season"),
-                    const SizedBox(height: 10),
-                    SeasonPicker(
-                      selectedSeason: season,
-                      onSelected: (s) => setSheetState(() => season = s),
-                    ),
-                    const SizedBox(height: 28),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          bloc.add(
-                            WardrobeUpdateClothingItemEvent(
-                              userId: userId,
-                              itemId: current.id,
-                              updates: {
-                                'category': category,
-                                'color': color,
-                                'season': season,
-                              },
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(sheetContext).size.height * 0.88,
+                ),
+                child: GlassPanel(
+                  radius: 30,
+                  padding: const EdgeInsets.fromLTRB(22, 12, 22, 20),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 40,
+                            height: 4,
+                            margin: const EdgeInsets.only(bottom: 16),
+                            decoration: BoxDecoration(
+                              color: AuthColors.ink.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(2),
                             ),
-                          );
-                          Navigator.pop(sheetContext);
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primaryColor,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        child: const Text(
-                          "Save Changes",
+                        const Text(
+                          'Edit item',
                           style: TextStyle(
-                            color: Colors.white,
+                            fontFamily: 'serif',
+                            fontSize: 26,
                             fontWeight: FontWeight.w600,
+                            color: AuthColors.ink,
                           ),
                         ),
-                      ),
+                        const SizedBox(height: 20),
+                        AuthField(
+                          label: 'Name',
+                          hint: 'Item name',
+                          controller: nameController,
+                          textInputAction: TextInputAction.done,
+                        ),
+                        const SizedBox(height: 22),
+                        label('Category'),
+                        CategoryPicker(
+                          selectedCategory: category,
+                          onSelected: (name) =>
+                              setSheetState(() => category = name),
+                        ),
+                        const SizedBox(height: 22),
+                        label('Color'),
+                        ColorPicker(
+                          selectedColor: color,
+                          onSelected: (name) =>
+                              setSheetState(() => color = name),
+                        ),
+                        const SizedBox(height: 18),
+                        label('Season'),
+                        SeasonPicker(
+                          selectedSeason: season,
+                          onSelected: (s) => setSheetState(() => season = s),
+                        ),
+                        const SizedBox(height: 26),
+                        AuthPrimaryButton(
+                          label: 'Save changes',
+                          loading: false,
+                          onPressed: () {
+                            final newName = nameController.text.trim();
+                            bloc.add(
+                              WardrobeUpdateClothingItemEvent(
+                                userId: userId,
+                                itemId: current.id,
+                                updates: {
+                                  if (newName.isNotEmpty) 'name': newName,
+                                  'category': category,
+                                  'color': color,
+                                  'season': season,
+                                },
+                              ),
+                            );
+                            Navigator.pop(sheetContext);
+                          },
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             );
           },
         );
       },
-    );
+    ).whenComplete(nameController.dispose);
   }
+}
 
-  Widget _sheetLabel(String text) => Text(
-    text,
-    style: TextStyle(
-      fontSize: 12,
-      fontWeight: FontWeight.w600,
-      color: AppTheme.textSecondary,
-      letterSpacing: 0.4,
-    ),
-  );
+class _FavoriteButton extends StatelessWidget {
+  final bool isFavorite;
+  final VoidCallback onTap;
 
-  Widget _chip({
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
+  const _FavoriteButton({required this.isFavorite, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(
-          color: selected ? AppTheme.primaryColor : Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected
-                ? AppTheme.primaryColor
-                : AppTheme.mutedColor.withValues(alpha: 0.8),
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: selected ? Colors.white : AppTheme.textPrimary,
+      child: SizedBox(
+        width: 46,
+        height: 46,
+        child: GlassPanel(
+          radius: 23,
+          blur: 12,
+          child: Center(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 260),
+              transitionBuilder: (child, anim) =>
+                  ScaleTransition(scale: anim, child: child),
+              child: Icon(
+                isFavorite
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                key: ValueKey(isFavorite),
+                size: 22,
+                color: isFavorite ? AuthColors.pinkGlow : AuthColors.ink,
+              ),
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+class _InfoTile extends StatelessWidget {
+  final String label;
+  final String value;
+  final Widget leading;
+
+  const _InfoTile({
+    required this.label,
+    required this.value,
+    required this.leading,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 14, 8, 14),
+      decoration: _tileDecoration(radius: 24),
+      child: Column(
+        children: [
+          leading,
+          const SizedBox(height: 10),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 1.2,
+              color: AuthColors.muted,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              height: 1.2,
+              color: AuthColors.ink,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Garment photo hanging from a hanger, gently swaying.
+class _HangingCard extends StatefulWidget {
+  final String imageUrl;
+  const _HangingCard({required this.imageUrl});
+
+  @override
+  State<_HangingCard> createState() => _HangingCardState();
+}
+
+class _HangingCardState extends State<_HangingCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 5),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, child) {
+        final t = Curves.easeInOut.transform(_c.value) * 2 - 1; // -1..1
+        return Transform.rotate(
+          alignment: Alignment.topCenter,
+          angle: t * 0.022,
+          child: child,
+        );
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CustomPaint(
+            size: const Size(260, 64),
+            painter: _HangerPainter(),
+          ),
+          Transform.translate(
+            offset: const Offset(0, -6),
+            child: Container(
+              width: 250,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.85),
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(color: Colors.white, width: 1.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: AuthColors.violetGlow.withValues(alpha: 0.25),
+                    blurRadius: 30,
+                    offset: const Offset(0, 16),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(21),
+                child: CachedNetworkImage(
+                  imageUrl: widget.imageUrl,
+                  height: 300,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  placeholder: (context, url) => Container(
+                    height: 300,
+                    color: AuthColors.lilac.withValues(alpha: 0.25),
+                  ),
+                  errorWidget: (context, url, error) => Container(
+                    height: 300,
+                    color: AuthColors.lilac.withValues(alpha: 0.25),
+                    child: const Icon(
+                      Icons.broken_image_outlined,
+                      color: AuthColors.muted,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HangerPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final paint = Paint()
+      ..color = AuthColors.ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final hook = Path()
+      ..moveTo(cx, 36)
+      ..lineTo(cx, 30)
+      ..cubicTo(cx, 22, cx + 11, 20, cx + 11, 11)
+      ..cubicTo(cx + 11, 2, cx - 9, 2, cx - 9, 11);
+    canvas.drawPath(hook, paint);
+
+    final body = Path()
+      ..moveTo(cx, 36)
+      ..lineTo(cx - 104, size.height - 4)
+      ..lineTo(cx + 104, size.height - 4)
+      ..close();
+    canvas.drawPath(body, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _HangerPainter oldDelegate) => false;
 }

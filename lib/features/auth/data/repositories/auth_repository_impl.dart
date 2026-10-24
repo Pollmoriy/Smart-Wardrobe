@@ -3,6 +3,11 @@ import 'package:mm/core/errors/failure.dart';
 import 'package:mm/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:mm/features/auth/domain/entities/user_entity.dart';
 import 'package:mm/features/auth/domain/repositories/auth_repository.dart';
+import 'package:flutter/foundation.dart';
+import 'package:mm/core/errors/auth_error_mapper.dart';
+import 'package:mm/core/errors/auth_exceptions.dart';
+import 'package:mm/core/errors/auth_failures.dart';
+import 'package:mm/features/auth/domain/entities/otp_purpose.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   final AuthRemoteDataSource remoteDataSource;
@@ -19,6 +24,46 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<Either<Failure, Unit>> sendOtp(
+      String email,
+      OtpPurpose purpose,
+      ) async {
+    try {
+      await remoteDataSource.sendOtp(email, purpose);
+      return const Right(unit);
+    } catch (e) {
+      debugPrint('AuthRepository: sendOtp error - $e');
+      return Left(ServerFailure(mapAuthError(e)));
+    }
+  }
+
+  @override
+  Future<Either<Failure, Unit>> verifyOtp(
+      String email,
+      String code,
+      OtpPurpose purpose,
+      ) async {
+    try {
+      await remoteDataSource.verifyOtp(email, code, purpose);
+      return const Right(unit);
+    } catch (e) {
+      debugPrint('AuthRepository: verifyOtp error - $e');
+      return Left(ServerFailure(mapAuthError(e)));
+    }
+  }
+
+  @override
+  Future<Either<Failure, Unit>> updatePassword(String newPassword) async {
+    try {
+      await remoteDataSource.updatePassword(newPassword);
+      return const Right(unit);
+    } catch (e) {
+      debugPrint('AuthRepository: updatePassword error - $e');
+      return Left(ServerFailure(mapAuthError(e)));
+    }
+  }
+
+  @override
   Future<Either<Failure, UserEntity>> loginWithEmail(
     String email,
     String password,
@@ -26,9 +71,13 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       final user = await remoteDataSource.loginWithEmail(email, password);
       return Right(user);
+    } on EmailConfirmationRequiredException catch (e) {
+      return Left(
+        EmailConfirmationRequiredFailure(e.email, codeSent: e.codeSent),
+      );
     } catch (e) {
-      print('WARDROBE ADD ERROR: $e');
-      return Left(ServerFailure(e.toString()));
+      debugPrint('AuthRepository: login error - $e');
+      return Left(ServerFailure(mapAuthError(e)));
     }
   }
 
@@ -50,9 +99,13 @@ class AuthRepositoryImpl implements AuthRepository {
         name,
       );
       return Right(user);
+    } on EmailConfirmationRequiredException catch (e) {
+      return Left(
+        EmailConfirmationRequiredFailure(e.email, codeSent: e.codeSent),
+      );
     } catch (e) {
-      print('WARDROBE ADD ERROR: $e');
-      return Left(ServerFailure(e.toString()));
+      debugPrint('AuthRepository: register error - $e');
+      return Left(ServerFailure(mapAuthError(e)));
     }
   }
 }

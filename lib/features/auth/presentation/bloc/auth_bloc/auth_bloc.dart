@@ -6,6 +6,8 @@ import 'package:mm/features/auth/domain/usecases/get_currentuser_usecase.dart';
 import 'package:mm/features/auth/domain/usecases/login_usecase.dart';
 import 'package:mm/features/auth/domain/usecases/logout_usecase.dart';
 import 'package:mm/features/auth/domain/usecases/register_usecase.dart';
+import 'package:mm/core/errors/auth_error_mapper.dart';
+import 'package:mm/core/errors/auth_failures.dart';
 
 part 'auth_event.dart';
 part 'auth_state.dart';
@@ -42,12 +44,21 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       try {
         final result = await loginUsecase(event.email, event.password);
         result.fold(
-          (failure) => emit(AuthError(message: failure.message)),
+              (failure) {
+            if (failure is EmailConfirmationRequiredFailure) {
+              emit(AuthEmailConfirmationRequired(
+                email: failure.email,
+                codeSent: failure.codeSent,
+              ));
+            } else {
+              emit(AuthError(message: failure.message));
+            }
+          },
           (user) => emit(AuthAuthenticated(user: user)),
         );
       } catch (e) {
         debugPrint('AuthLoginRequested error: $e');
-        emit(AuthError(message: 'Login failed: ${e.toString()}'));
+        emit(AuthError(message: mapAuthError(e)));
       }
     });
 
@@ -61,12 +72,21 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           event.name,
         );
         result.fold(
-          (failure) => emit(AuthError(message: failure.message)),
+              (failure) {
+            if (failure is EmailConfirmationRequiredFailure) {
+              emit(AuthEmailConfirmationRequired(
+                email: failure.email,
+                codeSent: failure.codeSent,
+              ));
+            } else {
+              emit(AuthError(message: failure.message));
+            }
+          },
           (user) => emit(AuthAuthenticated(user: user)),
         );
       } catch (e) {
         debugPrint('AuthRegisterRequested error: $e');
-        emit(AuthError(message: 'Registration failed: ${e.toString()}'));
+        emit(AuthError(message: mapAuthError(e)));
       }
     });
 
