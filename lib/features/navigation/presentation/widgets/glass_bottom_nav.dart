@@ -15,17 +15,19 @@ class GlassNavItem {
 }
 
 /// Floating glass navigation bar with a glossy black pill that slides
-/// under the active tab.
+/// under the active tab. [badges] maps a tab index to an unread counter.
 class GlassBottomNav extends StatelessWidget {
   final int currentIndex;
   final List<GlassNavItem> items;
   final ValueChanged<int> onTap;
+  final Map<int, int> badges;
 
   const GlassBottomNav({
     super.key,
     required this.currentIndex,
     required this.items,
     required this.onTap,
+    this.badges = const {},
   });
 
   static const double _height = 68;
@@ -67,14 +69,12 @@ class GlassBottomNav extends StatelessWidget {
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color:
-                              AuthColors.violetGlow.withValues(alpha: 0.4),
+                              color: AuthColors.violetGlow.withValues(alpha: 0.4),
                               blurRadius: 16,
                               offset: const Offset(-3, 7),
                             ),
                             BoxShadow(
-                              color:
-                              AuthColors.pinkGlow.withValues(alpha: 0.35),
+                              color: AuthColors.pinkGlow.withValues(alpha: 0.35),
                               blurRadius: 16,
                               offset: const Offset(3, 7),
                             ),
@@ -91,6 +91,7 @@ class GlassBottomNav extends StatelessWidget {
                               child: _NavButton(
                                 item: items[i],
                                 active: i == currentIndex,
+                                badge: badges[i] ?? 0,
                                 onTap: () {
                                   if (i != currentIndex) {
                                     HapticFeedback.selectionClick();
@@ -116,33 +117,65 @@ class GlassBottomNav extends StatelessWidget {
 class _NavButton extends StatelessWidget {
   final GlassNavItem item;
   final bool active;
+  final int badge;
   final VoidCallback onTap;
 
   const _NavButton({
     required this.item,
     required this.active,
+    required this.badge,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final color =
-    active ? Colors.white : AuthColors.ink.withValues(alpha: 0.55);
+    final color = active ? Colors.white : AuthColors.ink.withValues(alpha: 0.55);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          AnimatedScale(
-            duration: const Duration(milliseconds: 350),
-            curve: Curves.easeOutBack,
-            scale: active ? 1.12 : 1,
-            child: Icon(
-              active ? item.activeIcon : item.icon,
-              size: 23,
-              color: color,
-            ),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              AnimatedScale(
+                duration: const Duration(milliseconds: 350),
+                curve: Curves.easeOutBack,
+                scale: active ? 1.12 : 1,
+                child: Icon(
+                  active ? item.activeIcon : item.icon,
+                  size: 23,
+                  color: color,
+                ),
+              ),
+              if (badge > 0)
+                Positioned(
+                  right: -9,
+                  top: -6,
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AuthColors.pinkGlow,
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(
+                        color: active ? const Color(0xFF0B0B0E) : Colors.white,
+                        width: 1.6,
+                      ),
+                    ),
+                    child: Text(
+                      badge > 99 ? '99+' : '$badge',
+                      style: const TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 3),
           AnimatedDefaultTextStyle(

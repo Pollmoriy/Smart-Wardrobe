@@ -23,6 +23,9 @@ import 'package:mm/features/profile/presentation/widgets/profile_widgets.dart'
     show GlassOptionTile;
 import 'package:mm/features/wardrobe/presentation/widgets/clothing_pickers.dart'
     show GlassChoiceChip;
+import 'package:mm/features/community/data/recommendation_service.dart';
+import 'package:mm/features/notifications/data/notifications_data_source.dart';
+import 'package:mm/features/notifications/presentation/pages/notifications_page.dart';
 
 enum _Sort { newest, popular }
 
@@ -48,6 +51,11 @@ class _CommunityPageState extends State<CommunityPage> {
   late final _boardsSource = BoardsDataSource(client: _client);
   late final _discover = DiscoverDataSource(client: _client);
   late final _messages = MessagesDataSource(client: _client);
+  late final _notifs = NotificationsDataSource(client: _client);
+  late final Stream<int> _notifUnread = _notifs.watchUnreadCount();
+  late final _reco = RecommendationService(client: _client);
+  RecoProfile? _profile;
+  bool _forYou = true;
   late final Stream<int> _unread = _messages.watchUnreadCount();
   final _searchController = TextEditingController();
   Timer? _debounce;
@@ -83,6 +91,7 @@ class _CommunityPageState extends State<CommunityPage> {
     super.initState();
     _load();
     _loadBoards();
+    _loadProfile();
   }
 
   @override
@@ -140,6 +149,18 @@ class _CommunityPageState extends State<CommunityPage> {
         _boardsFailed = true;
       });
     }
+  }
+
+  Future<void> _loadProfile() async {
+    final p = await _reco.loadProfile(_myId);
+    if (mounted) setState(() => _profile = p);
+  }
+
+  Future<void> _openNotifications() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const NotificationsPage()),
+    );
   }
 
   void _onQueryChanged(String v) {
@@ -370,6 +391,8 @@ class _CommunityPageState extends State<CommunityPage> {
     }).toList();
     if (_sort == _Sort.popular) {
       list.sort((a, b) => b.likesCount.compareTo(a.likesCount));
+    } else if (_tab == 0 && _forYou && _profile != null && _query.isEmpty) {
+      list = _reco.rank(list, _profile!, myId: _myId);
     }
     return list;
   }
@@ -611,7 +634,7 @@ class _CommunityPageState extends State<CommunityPage> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text('Community', style: AuthText.headline.copyWith(fontSize: 36)),
+                Text('Community', style: AuthText.headline.copyWith(fontSize: 30)),
               ],
             ),
           ),
@@ -619,6 +642,16 @@ class _CommunityPageState extends State<CommunityPage> {
             padding: const EdgeInsets.only(bottom: 6),
             child: Row(
               children: [
+                StreamBuilder<int>(
+                  stream: _notifUnread,
+                  initialData: 0,
+                  builder: (context, snap) => _SquareButton(
+                    icon: Icons.notifications_none_rounded,
+                    badge: snap.data ?? 0,
+                    onTap: _openNotifications,
+                  ),
+                ),
+                const SizedBox(width: 8),
                 StreamBuilder<int>(
                   stream: _unread,
                   initialData: 0,
@@ -629,7 +662,11 @@ class _CommunityPageState extends State<CommunityPage> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                OutfitGlossyButton(icon: Icons.add_rounded, onTap: _openCreateSheet),
+                OutfitGlossyButton(
+                  icon: Icons.add_rounded,
+                  size: 46,
+                  onTap: _openCreateSheet,
+                ),
               ],
             ),
           ),
@@ -767,20 +804,51 @@ class _CommunityPageState extends State<CommunityPage> {
   }
 
   Widget _buildToolbar(int count) {
+    final styles = _profile?.styles.toList() ?? <String>[];
+    final showHint = _tab == 0 && _forYou && styles.isNotEmpty && _query.isEmpty;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '$count ${count == 1 ? 'look' : 'looks'}',
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: AuthColors.muted,
-            ),
+          Row(
+            children: [
+              if (_tab == 0) ...[
+                GlassChoiceChip(
+                  label: 'For you',
+                  icon: Icons.auto_awesome_rounded,
+                  selected: _forYou,
+                  onTap: () => setState(() => _forYou = true),
+                ),
+                const SizedBox(width: 8),
+                GlassChoiceChip(
+                  label: 'Latest',
+                  icon: Icons.schedule_rounded,
+                  selected: !_forYou,
+                  onTap: () => setState(() => _forYou = false),
+                ),
+              ] else
+                Text(
+                  '$count ${count == 1 ? 'look' : 'looks'}',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AuthColors.muted,
+                  ),
+                ),
+              const Spacer(),
+              _ViewToggle(cards: _cards, onChanged: (v) => setState(() => _cards = v)),
+            ],
           ),
-          const Spacer(),
-          _ViewToggle(cards: _cards, onChanged: (v) => setState(() => _cards = v)),
+          if (showHint)
+            Padding(
+              padding: const EdgeInsets.only(top: 8, left: 2),
+              child: Text(
+                'Tuned to your styles: ${styles.take(3).join(', ')}'
+                    '${styles.length > 3 ? ' +${styles.length - 3}' : ''}',
+                style: const TextStyle(fontSize: 12, color: AuthColors.muted),
+              ),
+            ),
         ],
       ),
     );
@@ -901,24 +969,31 @@ class _CommunityPageState extends State<CommunityPage> {
     );
   }
 
-  /// Two-column staggered layout (Pinterest style).
   Widget _masonry(List<Post> posts) {
     final left = <Widget>[];
     final right = <Widget>[];
     double lh = 0;
     double rh = 0;
+    final personalized = _tab == 0 && _forYou && _profile != null;
     for (var i = 0; i < posts.length; i++) {
       final p = posts[i];
       final ratio = _ratios[p.id.hashCode.abs() % _ratios.length];
+      final reason = personalized ? _reco.reasonFor(p, _profile!, myId: _myId) : null;
       final tile = Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: OutfitAppear(
           index: i,
-          child: PostTile(
-            post: p,
-            aspectRatio: ratio,
-            onTap: () => _openPost(p),
-            onPin: () => _pin(p),
+          child: Stack(
+            children: [
+              PostTile(
+                post: p,
+                aspectRatio: ratio,
+                onTap: () => _openPost(p),
+                onPin: () => _pin(p),
+              ),
+              if (reason != null)
+                Positioned(left: 10, top: 10, child: _ReasonBadge(reason)),
+            ],
           ),
         ),
       );
@@ -1275,6 +1350,45 @@ class _RemovableChip extends StatelessWidget {
               const Icon(Icons.close_rounded, size: 14, color: AuthColors.muted),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReasonBadge extends StatelessWidget {
+  final String label;
+  const _ReasonBadge(this.label);
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 92),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.92),
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 6)],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.auto_awesome_rounded, size: 11, color: AuthColors.violetGlow),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: AuthColors.ink,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

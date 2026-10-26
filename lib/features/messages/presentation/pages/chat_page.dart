@@ -44,6 +44,7 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void initState() {
     super.initState();
+    ChatPresence.openConversationId = widget.conversationId;
     _input.addListener(() {
       if (mounted) setState(() {});
     });
@@ -62,6 +63,9 @@ class _ChatPageState extends State<ChatPage> {
     _sub?.cancel();
     _poll?.cancel();
     _input.dispose();
+    if (ChatPresence.openConversationId == widget.conversationId) {
+      ChatPresence.openConversationId = null;
+    }
     super.dispose();
   }
 

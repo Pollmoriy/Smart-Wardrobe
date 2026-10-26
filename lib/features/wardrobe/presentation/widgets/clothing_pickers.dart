@@ -212,6 +212,15 @@ class _CategoryPickerState extends State<CategoryPicker> {
   }
 
   @override
+  void didUpdateWidget(covariant CategoryPicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selectedCategory != oldWidget.selectedCategory) {
+      final group = groupForCategory(widget.selectedCategory);
+      if (group != null) _expandedGroup = group;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final groups = kClothingCategoryGroups.keys.toList();
     final items = kClothingCategoryGroups[_expandedGroup]!;
@@ -491,3 +500,6 @@ class GlassChoiceChip extends StatelessWidget {
     );
   }
 }
+
+bool isCutoutImage(String url) =>
+    url.split('?').first.toLowerCase().endsWith('.png');

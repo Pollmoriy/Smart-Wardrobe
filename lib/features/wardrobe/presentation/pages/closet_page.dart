@@ -847,24 +847,31 @@ class _ClosetCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    CachedNetworkImage(
-                      imageUrl: item.imageUrl,
-                      fit: BoxFit.cover,
-                      placeholder: (context, url) => Container(
-                        color: AuthColors.lilac.withValues(alpha: 0.25),
-                        child: const Center(
-                          child: Icon(
-                            Icons.image_outlined,
-                            color: AuthColors.muted,
+                    ColoredBox(
+                      color: Colors.white,
+                      child: CachedNetworkImage(
+                        imageUrl: item.imageUrl,
+                        width: double.infinity,
+                        height: double.infinity,
+                        fit: isCutoutImage(item.imageUrl)
+                            ? BoxFit.contain
+                            : BoxFit.cover,
+                        placeholder: (context, url) => Container(
+                          color: AuthColors.lilac.withValues(alpha: 0.25),
+                          child: const Center(
+                            child: Icon(
+                              Icons.image_outlined,
+                              color: AuthColors.muted,
+                            ),
                           ),
                         ),
-                      ),
-                      errorWidget: (context, url, error) => Container(
-                        color: AuthColors.lilac.withValues(alpha: 0.25),
-                        child: const Center(
-                          child: Icon(
-                            Icons.broken_image_outlined,
-                            color: AuthColors.muted,
+                        errorWidget: (context, url, error) => Container(
+                          color: AuthColors.lilac.withValues(alpha: 0.25),
+                          child: const Center(
+                            child: Icon(
+                              Icons.broken_image_outlined,
+                              color: AuthColors.muted,
+                            ),
                           ),
                         ),
                       ),

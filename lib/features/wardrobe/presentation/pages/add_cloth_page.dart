@@ -1,9 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mm/features/auth/presentation/widgets/auth_widgets.dart';
+import 'package:mm/features/wardrobe/data/datasources/clothing_ai_service.dart';
 import 'package:mm/features/wardrobe/presentation/bloc/wardrobe_bloc/wardrobe_bloc.dart';
 import 'package:mm/features/wardrobe/presentation/widgets/clothing_pickers.dart';
 
@@ -18,10 +18,18 @@ class AddClothPage extends StatefulWidget {
 class _AddClothPageState extends State<AddClothPage> {
   final _nameController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  final _ai = ClothingAiService();
+
   File? _selectedImage;
+  File? _cleanedImage; // garment on white, made by the phone
   String? _selectedCategory;
   String? _selectedColor;
   String? _selectedSeason;
+
+  bool _analyzing = false;
+  bool _aiFilled = false;
+  bool _useCleaned = true;
+  int _analysisToken = 0; // lets us ignore results for a replaced photo
 
   @override
   void dispose() {
@@ -33,12 +41,64 @@ class _AddClothPageState extends State<AddClothPage> {
     final picker = ImagePicker();
     final pickedFile = await picker.pickImage(
       source: source,
-      maxWidth: 800,
-      maxHeight: 800,
-      imageQuality: 85,
+      maxWidth: 1200,
+      maxHeight: 1200,
+      imageQuality: 88,
     );
     if (pickedFile != null) {
-      setState(() => _selectedImage = File(pickedFile.path));
+      final file = File(pickedFile.path);
+      setState(() => _selectedImage = file);
+      _runAnalysis(file);
+    }
+  }
+
+  Future<void> _runAnalysis(File file) async {
+    final token = ++_analysisToken;
+    setState(() {
+      _analyzing = true;
+      _aiFilled = false;
+      _cleanedImage = null;
+      _useCleaned = true;
+    });
+    try {
+      final result = await _ai.analyze(
+        file,
+        categories: [
+          for (final group in kClothingCategoryGroups.values)
+            for (final c in group) c['name'] as String,
+        ],
+        colors: [for (final c in kClothingColors) c['name'] as String],
+        seasons: kClothingSeasons,
+      );
+      if (!mounted || token != _analysisToken) return;
+      setState(() {
+        _cleanedImage = result.cleanedImage;
+        if (_nameController.text.trim().isEmpty && result.name != null) {
+          _nameController.text = result.name!;
+        }
+        _selectedCategory ??= result.category;
+        _selectedColor ??= result.color;
+        _selectedSeason ??= result.season;
+        _aiFilled = result.hasAttributes;
+      });
+      if (!result.hasAnything) {
+        showAuthError(
+          context,
+          'AI could not analyze this photo. Please fill in the details.',
+        );
+      }
+    } catch (e) {
+      debugPrint('AddCloth: AI analysis failed - $e');
+      if (mounted && token == _analysisToken) {
+        showAuthError(
+          context,
+          'AI is unavailable right now. You can fill in the details manually.',
+        );
+      }
+    } finally {
+      if (mounted && token == _analysisToken) {
+        setState(() => _analyzing = false);
+      }
     }
   }
 
@@ -101,17 +161,24 @@ class _AddClothPageState extends State<AddClothPage> {
       showAuthError(context, 'Please add a photo of your piece');
       return;
     }
+    if (_analyzing) {
+      showAuthError(context, 'Please wait, AI is analyzing the photo…');
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
     if (_selectedCategory == null) {
       showAuthError(context, 'Please pick a category');
       return;
     }
+    final imageFile = (_useCleaned && _cleanedImage != null)
+        ? _cleanedImage!
+        : _selectedImage!;
     context.read<WardrobeBloc>().add(
       WardrobeAddClothingItemEvent(
         userId: widget.userId,
         name: _nameController.text.trim(),
         category: _selectedCategory!,
-        imageFile: _selectedImage!,
+        imageFile: imageFile,
         color: _selectedColor,
         season: _selectedSeason,
       ),
@@ -175,6 +242,7 @@ class _AddClothPageState extends State<AddClothPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _buildPhotoCard(),
+                          _buildAiControls(),
                           if (_selectedImage == null) ...[
                             const SizedBox(height: 14),
                             const Wrap(
@@ -244,8 +312,84 @@ class _AddClothPageState extends State<AddClothPage> {
     );
   }
 
+  /// "AI cutout / Original" switch, the "filled by AI" hint and the retry link.
+  Widget _buildAiControls() {
+    final children = <Widget>[];
+
+    if (_cleanedImage != null) {
+      children.addAll([
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            GlassChoiceChip(
+              label: 'AI cutout',
+              icon: Icons.auto_awesome_rounded,
+              selected: _useCleaned,
+              onTap: () => setState(() => _useCleaned = true),
+            ),
+            const SizedBox(width: 8),
+            GlassChoiceChip(
+              label: 'Original',
+              selected: !_useCleaned,
+              onTap: () => setState(() => _useCleaned = false),
+            ),
+          ],
+        ),
+      ]);
+    }
+
+    if (_aiFilled && !_analyzing) {
+      children.addAll([
+        const SizedBox(height: 12),
+        const Row(
+          children: [
+            Icon(
+              Icons.auto_awesome_rounded,
+              size: 14,
+              color: AuthColors.violetGlow,
+            ),
+            SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'Details filled in by AI. Check them and edit if needed.',
+                style: TextStyle(fontSize: 12, color: AuthColors.muted),
+              ),
+            ),
+          ],
+        ),
+      ]);
+    }
+
+    if (_selectedImage != null &&
+        !_analyzing &&
+        !_aiFilled &&
+        _cleanedImage == null) {
+      children.addAll([
+        const SizedBox(height: 12),
+        GestureDetector(
+          onTap: () => _runAnalysis(_selectedImage!),
+          child: const Text(
+            'Analyze with AI',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AuthColors.ink,
+              decoration: TextDecoration.underline,
+            ),
+          ),
+        ),
+      ]);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    );
+  }
+
   Widget _buildPhotoCard() {
-    final photo = _selectedImage;
+    final showCleaned = _useCleaned && _cleanedImage != null;
+    final photo = showCleaned ? _cleanedImage : _selectedImage;
     return GestureDetector(
       onTap: _showImageSourceSheet,
       child: Container(
@@ -267,12 +411,48 @@ class _AddClothPageState extends State<AddClothPage> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.file(photo, fit: BoxFit.cover),
+              ColoredBox(
+                color: Colors.white,
+                child: Image.file(
+                  photo,
+                  fit: showCleaned ? BoxFit.contain : BoxFit.cover,
+                ),
+              ),
+              if (_analyzing)
+                Positioned.fill(
+                  child: Container(
+                    color: Colors.white.withValues(alpha: 0.6),
+                    child: const Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        CircularProgressIndicator(
+                          color: AuthColors.ink,
+                          strokeWidth: 2.5,
+                        ),
+                        SizedBox(height: 14),
+                        Text(
+                          'AI is analyzing your piece…',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AuthColors.ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               Positioned(
                 top: 12,
                 right: 12,
                 child: GestureDetector(
-                  onTap: () => setState(() => _selectedImage = null),
+                  onTap: () => setState(() {
+                    _selectedImage = null;
+                    _cleanedImage = null;
+                    _analyzing = false;
+                    _aiFilled = false;
+                    _analysisToken++;
+                  }),
                   child: Container(
                     width: 36,
                     height: 36,

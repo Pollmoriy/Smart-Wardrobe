@@ -166,3 +166,7 @@ class MessagesDataSource {
     }
   }
 }
+
+class ChatPresence {
+  static String? openConversationId;
+}

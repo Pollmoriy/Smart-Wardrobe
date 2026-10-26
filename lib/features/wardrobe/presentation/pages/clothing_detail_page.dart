@@ -641,21 +641,26 @@ class _HangingCardState extends State<_HangingCard>
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(21),
-                child: CachedNetworkImage(
-                  imageUrl: widget.imageUrl,
-                  height: 300,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  placeholder: (context, url) => Container(
+                child: ColoredBox(
+                  color: Colors.white,
+                  child: CachedNetworkImage(
+                    imageUrl: widget.imageUrl,
                     height: 300,
-                    color: AuthColors.lilac.withValues(alpha: 0.25),
-                  ),
-                  errorWidget: (context, url, error) => Container(
-                    height: 300,
-                    color: AuthColors.lilac.withValues(alpha: 0.25),
-                    child: const Icon(
-                      Icons.broken_image_outlined,
-                      color: AuthColors.muted,
+                    width: double.infinity,
+                    fit: isCutoutImage(widget.imageUrl)
+                        ? BoxFit.contain
+                        : BoxFit.cover,
+                    placeholder: (context, url) => Container(
+                      height: 300,
+                      color: AuthColors.lilac.withValues(alpha: 0.25),
+                    ),
+                    errorWidget: (context, url, error) => Container(
+                      height: 300,
+                      color: AuthColors.lilac.withValues(alpha: 0.25),
+                      child: const Icon(
+                        Icons.broken_image_outlined,
+                        color: AuthColors.muted,
+                      ),
                     ),
                   ),
                 ),
