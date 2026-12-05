@@ -6,12 +6,18 @@ import 'package:uuid/uuid.dart';
 abstract class WardrobeRemoteDataSource {
   Future<List<ClothingItemModel>> getClothingItems(String userId);
   Future<void> addClothingItem(
-    String userId,
-    String name,
-    String category,
-    File imageFile,
-  );
+      String userId,
+      String name,
+      String category,
+      File imageFile, {
+        String? color,
+        String? season,
+      });
   Future<void> deleteClothingItem(String userId, String itemId);
+  Future<ClothingItemModel> updateClothingItem(
+      String itemId,
+      Map<String, dynamic> updates,
+      );
 }
 
 class WardrobeRemoteDataSourceImpl implements WardrobeRemoteDataSource {
@@ -21,36 +27,36 @@ class WardrobeRemoteDataSourceImpl implements WardrobeRemoteDataSource {
 
   @override
   Future<void> addClothingItem(
-    String userId,
-    String name,
-    String category,
-    File imageFile,
-  ) async {
+      String userId,
+      String name,
+      String category,
+      File imageFile, {
+        String? color,
+        String? season,
+      }) async {
     try {
       final String itemId = const Uuid().v4();
       final String fileName = '$itemId.${imageFile.path.split('.').last}';
       final String storagePath = 'user_cloths/$userId/$fileName';
 
-      // Upload image to Supabase Storage
       await supabaseClient.storage
           .from('wardrobe')
           .upload(storagePath, imageFile);
 
-      // Get the public URL for the uploaded image
       final String imageUrl = supabaseClient.storage
           .from('wardrobe')
           .getPublicUrl(storagePath);
 
-      // Create the clothing item model
       final model = ClothingItemModel(
         id: itemId,
         name: name,
         category: category,
         imageUrl: imageUrl,
         userId: userId,
+        color: color,
+        season: season,
       );
 
-      // Insert into wardrobe table
       await supabaseClient.from('wardrobe').insert(model.toJson());
     } catch (e) {
       throw Exception('Error adding clothing item: $e');
@@ -59,7 +65,6 @@ class WardrobeRemoteDataSourceImpl implements WardrobeRemoteDataSource {
 
   @override
   Future<void> deleteClothingItem(String userId, String itemId) async {
-    // First get the item to find the storage path
     final response = await supabaseClient
         .from('wardrobe')
         .select()
@@ -69,14 +74,10 @@ class WardrobeRemoteDataSourceImpl implements WardrobeRemoteDataSource {
 
     if (response != null) {
       final imageUrl = response['image_url'] as String;
-      // Extract storage path from URL
       final storagePath = imageUrl.split('/wardrobe/').last;
-
-      // Delete from storage
       await supabaseClient.storage.from('wardrobe').remove([storagePath]);
     }
 
-    // Delete from database
     await supabaseClient
         .from('wardrobe')
         .delete()
@@ -95,5 +96,20 @@ class WardrobeRemoteDataSourceImpl implements WardrobeRemoteDataSource {
     return (response as List)
         .map((item) => ClothingItemModel.fromJson(item))
         .toList();
+  }
+
+  @override
+  Future<ClothingItemModel> updateClothingItem(
+      String itemId,
+      Map<String, dynamic> updates,
+      ) async {
+    final response = await supabaseClient
+        .from('wardrobe')
+        .update(updates)
+        .eq('id', itemId)
+        .select()
+        .single();
+
+    return ClothingItemModel.fromJson(response);
   }
 }

@@ -1,0 +1,1 @@
+enum OtpPurpose { signup, recovery, login }

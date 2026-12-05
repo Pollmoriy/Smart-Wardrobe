@@ -7,6 +7,8 @@ import 'package:mm/features/wardrobe/presentation/bloc/wardrobe_bloc/wardrobe_bl
 import 'package:mm/features/auth/presentation/pages/auth_wrapper.dart';
 import 'package:mm/supabase_options.dart';
 import 'injection_container.dart' as di;
+import 'package:mm/core/security/biometric_service.dart';
+import 'package:mm/features/auth/presentation/widgets/biometric_lock.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +21,8 @@ void main() async {
 
   //Initialize Dependency Injection
   await di.init();
+
+  await BiometricService.instance.init();
 
   runApp(const MyApp());
 }
@@ -41,6 +45,8 @@ class MyApp extends StatelessWidget {
         BlocProvider(create: (_) => di.sl<WardrobeBloc>()),
       ],
       child: MaterialApp(
+        builder: (context, child) =>
+            BiometricLockOverlay(child: child ?? const SizedBox.shrink()),
         title: 'Mirror Me - Virtual Try-On',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,

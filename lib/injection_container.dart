@@ -9,32 +9,16 @@ import 'package:mm/features/auth/domain/usecases/login_usecase.dart';
 import 'package:mm/features/auth/domain/usecases/logout_usecase.dart';
 import 'package:mm/features/auth/domain/usecases/register_usecase.dart';
 import 'package:mm/features/auth/presentation/bloc/auth_bloc/auth_bloc.dart';
-import 'package:mm/features/gallery/data/datasources/gallery_remote_data_source.dart';
-import 'package:mm/features/gallery/data/repositories/gallery_repository_impl.dart';
-import 'package:mm/features/gallery/domain/repositories/gallery_repository.dart';
-import 'package:mm/features/gallery/presentation/bloc/gallery_bloc.dart';
 import 'package:mm/features/wardrobe/data/datasources/wardrobe_remote_data_source.dart';
 import 'package:mm/features/wardrobe/data/repositories/wardrobe_repository_impl.dart';
 import 'package:mm/features/wardrobe/domain/repositories/wardrobe_repository.dart';
 import 'package:mm/features/wardrobe/presentation/bloc/wardrobe_bloc/wardrobe_bloc.dart';
-import 'package:mm/features/tryon/data/datasources/gemini_remote_data_source.dart';
-import 'package:mm/features/tryon/data/datasources/tryon_remote_data_source.dart';
-import 'package:mm/features/tryon/data/repositories/tryon_repository_impl.dart';
-import 'package:mm/features/tryon/domain/repositories/tryon_repository.dart';
-import 'package:mm/features/tryon/domain/usecases/generate_tryon.dart';
-import 'package:mm/features/tryon/domain/usecases/get_tryon_results.dart';
-import 'package:mm/features/tryon/domain/usecases/save_tryon_result.dart';
-import 'package:mm/features/tryon/domain/usecases/toggle_tryon_favorite.dart';
-import 'package:mm/features/tryon/domain/usecases/delete_tryon_result.dart';
-import 'package:mm/features/tryon/presentation/bloc/tryon_bloc.dart';
-import 'package:mm/features/recommendations/data/datasources/recommendation_remote_data_source.dart';
-import 'package:mm/features/recommendations/data/datasources/recommendation_supabase_data_source.dart';
-import 'package:mm/features/recommendations/data/repositories/recommendation_repository_impl.dart';
-import 'package:mm/features/recommendations/domain/repositories/recommendation_repository.dart';
-import 'package:mm/features/recommendations/domain/usecases/generate_recommendation.dart';
-import 'package:mm/features/recommendations/domain/usecases/save_recommendation.dart';
-import 'package:mm/features/recommendations/domain/usecases/get_recommendations.dart';
-import 'package:mm/features/recommendations/presentation/bloc/recommendation_bloc.dart';
+import 'package:mm/features/outfits/data/datasources/outfit_ai_data_source.dart';
+import 'package:mm/features/outfits/data/datasources/outfit_remote_data_source.dart';
+import 'package:mm/features/outfits/data/repositories/outfit_repository_impl.dart';
+import 'package:mm/features/outfits/domain/repositories/outfit_repository.dart';
+import 'package:mm/features/outfits/presentation/bloc/outfit_bloc.dart';
+import 'package:mm/features/auth/domain/usecases/otp_usecases.dart';
 
 //Service Locator
 final sl = GetIt.instance;
@@ -61,6 +45,9 @@ Future<void> init() async {
   sl.registerLazySingleton(() => RegisterUsecase(repository: sl()));
   sl.registerLazySingleton(() => LogoutUsecase(repository: sl()));
   sl.registerLazySingleton(() => GetCurrentuserUsecase(repository: sl()));
+  sl.registerLazySingleton(() => SendOtpUsecase(repository: sl()));
+  sl.registerLazySingleton(() => VerifyOtpUsecase(repository: sl()));
+  sl.registerLazySingleton(() => UpdatePasswordUsecase(repository: sl()));
   //Data Source
   sl.registerLazySingleton<AuthRemoteDataSource>(
     () => AuthRemoteDataSourceImpl(supabaseClient: sl()),
@@ -87,84 +74,21 @@ Future<void> init() async {
   );
 
   //----------------------------------------------------//
-  //Gallery Feature
-  //BLoC
-  sl.registerFactory(() => GalleryBloc(repository: sl()));
-
-  //Repository
-  sl.registerLazySingleton<GalleryRepository>(
-    () => GalleryRepositoryImpl(remoteDataSource: sl()),
-  );
-
-  //Data Source
-  sl.registerLazySingleton<GalleryRemoteDataSource>(
-    () => GalleryRemoteDataSourceImpl(supabaseClient: sl()),
-  );
-
   //----------------------------------------------------//
-  //TryOn Feature
+  //Outfit Feature
   //BLoC
-  sl.registerFactory(
-    () => TryOnBloc(
-      generateTryOn: sl(),
-      saveTryOnResult: sl(),
-      getTryOnResults: sl(),
-      toggleTryOnFavorite: sl(),
-      deleteTryOnResult: sl(),
-    ),
-  );
-
-  //Use Cases
-  sl.registerLazySingleton(() => GenerateTryOn(sl()));
-  sl.registerLazySingleton(() => SaveTryOnResult(sl()));
-  sl.registerLazySingleton(() => GetTryOnResults(sl()));
-  sl.registerLazySingleton(() => ToggleTryOnFavorite(sl()));
-  sl.registerLazySingleton(() => DeleteTryOnResult(sl()));
+  sl.registerFactory(() => OutfitBloc(repository: sl()));
 
   //Repository
-  sl.registerLazySingleton<TryOnRepository>(
-    () => TryOnRepositoryImpl(geminiDataSource: sl(), tryOnDataSource: sl()),
+  sl.registerLazySingleton<OutfitRepository>(
+        () => OutfitRepositoryImpl(remoteDataSource: sl(), aiDataSource: sl()),
   );
 
   //Data Sources
-  sl.registerLazySingleton<GeminiRemoteDataSource>(
-    () => GeminiRemoteDataSourceImpl(apiKey: GeminiConfig.apiKey),
+  sl.registerLazySingleton<OutfitRemoteDataSource>(
+        () => OutfitRemoteDataSourceImpl(supabaseClient: sl()),
   );
-
-  sl.registerLazySingleton<TryOnRemoteDataSource>(
-    () => TryOnRemoteDataSourceImpl(supabaseClient: sl()),
-  );
-
-  //----------------------------------------------------//
-  //Recommendations Feature
-  //BLoC
-  sl.registerFactory(
-    () => RecommendationBloc(
-      generateRecommendation: sl(),
-      saveRecommendation: sl(),
-      getRecommendations: sl(),
-    ),
-  );
-
-  //Use Cases
-  sl.registerLazySingleton(() => GenerateRecommendation(sl()));
-  sl.registerLazySingleton(() => SaveRecommendation(sl()));
-  sl.registerLazySingleton(() => GetRecommendations(sl()));
-
-  //Repository
-  sl.registerLazySingleton<RecommendationRepository>(
-    () => RecommendationRepositoryImpl(
-      remoteDataSource: sl(),
-      supabaseDataSource: sl(),
-    ),
-  );
-
-  //Data Sources
-  sl.registerLazySingleton<RecommendationRemoteDataSource>(
-    () => RecommendationRemoteDataSourceImpl(apiKey: GeminiConfig.apiKey),
-  );
-
-  sl.registerLazySingleton<RecommendationSupabaseDataSource>(
-    () => RecommendationSupabaseDataSourceImpl(supabaseClient: sl()),
+  sl.registerLazySingleton<OutfitAiDataSource>(
+        () => OutfitAiDataSourceImpl(),
   );
 }

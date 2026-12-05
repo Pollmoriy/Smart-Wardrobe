@@ -26,3 +26,14 @@ class AuthError extends AuthState {
   @override
   List<Object> get props => [message];
 }
+
+class AuthEmailConfirmationRequired extends AuthState {
+  final String email;
+  final bool codeSent;
+  const AuthEmailConfirmationRequired({
+    required this.email,
+    required this.codeSent,
+  });
+  @override
+  List<Object> get props => [email, codeSent];
+}

@@ -1,35 +1,40 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
-  // Brand Colors - Warm, Fashion-forward palette
-  static const Color primaryColor = Color(0xFF1A1A2E); // Deep Navy
-  static const Color secondaryColor = Color(0xFFE94560); // Coral Red
-  static const Color accentColor = Color(0xFFF5E6CC); // Cream
-  static const Color highlightColor = Color(0xFF16213E); // Midnight Blue
+  // Brand Colors - Coquette pink & bordeaux palette
+  static const Color primaryColor = Color(0xFFEA8EAB); // Pink
+  static const Color secondaryColor = Color(0xFF5A0016); // Bordeaux
+  static const Color accentColor = Color(0xFFEA8EAB); // Pink (CTA)
+  static const Color highlightColor = Color(0xFFFFC9E2); // Cotton Candy
 
-  // Background Colors
-  static const Color backgroundColor = Color(0xFFFAF8F5); // Warm White
+  static const Color inkColor = Color(0xFF5A0016); // Bordeaux (nav bg)
+  static const Color backgroundColor = Color(0xFFFEF1F7); // Soft Pink
   static const Color surfaceColor = Colors.white;
   static const Color cardColor = Colors.white;
+  static const Color mutedColor = Color(0xFFFFC9E2); // Cotton Candy
 
-  // Text Colors
-  static const Color textPrimary = Color(0xFF1A1A2E);
-  static const Color textSecondary = Color(0xFF5C5C6D);
-  static const Color textLight = Color(0xFF9999A8);
+  static const Color textPrimary = Color(0xFF5A0016);
+  static const Color textSecondary = Color(0xFF9C5A6B);
+  static const Color textLight = Color(0xFFC9909F);
 
-  // Gradient - Unique diagonal gradient
+  // Gradient - diagonal, ink to deep burgundy
   static const LinearGradient primaryGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF1A1A2E), Color(0xFF16213E), Color(0xFF0F3460)],
+    colors: [inkColor, secondaryColor, primaryColor],
     stops: [0.0, 0.5, 1.0],
   );
 
   static const LinearGradient warmGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0xFFFAF8F5), Color(0xFFF5E6CC)],
+    colors: [backgroundColor, mutedColor],
   );
+
+  // Typography
+  static TextStyle get _displayFont => GoogleFonts.playfairDisplay(fontStyle: FontStyle.italic);
+  static TextStyle get _bodyFont => GoogleFonts.inter();
 
   static ThemeData get lightTheme {
     return ThemeData(
@@ -38,41 +43,37 @@ class AppTheme {
       primaryColor: primaryColor,
       scaffoldBackgroundColor: backgroundColor,
 
-      // Color Scheme
       colorScheme: ColorScheme.fromSeed(
         seedColor: primaryColor,
         primary: primaryColor,
-        secondary: secondaryColor,
-        tertiary: accentColor,
+        secondary: accentColor,
+        tertiary: mutedColor,
         surface: surfaceColor,
         brightness: Brightness.light,
       ),
 
-      // App Bar Theme
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         elevation: 0,
         centerTitle: true,
         backgroundColor: Colors.transparent,
         foregroundColor: textPrimary,
-        titleTextStyle: TextStyle(
+        titleTextStyle: _displayFont.copyWith(
           color: textPrimary,
           fontSize: 20,
           fontWeight: FontWeight.w700,
-          letterSpacing: 0.5,
+          letterSpacing: 0.2,
         ),
       ),
 
-      // Card Theme
       cardTheme: CardThemeData(
         elevation: 0,
         color: Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: Colors.grey.shade100),
+          side: BorderSide(color: mutedColor.withValues(alpha: 0.3)),
         ),
       ),
 
-      // Elevated Button Theme
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           elevation: 0,
@@ -80,28 +81,29 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          backgroundColor: secondaryColor,
+          backgroundColor: accentColor,
           foregroundColor: Colors.white,
-          textStyle: const TextStyle(
+          textStyle: _bodyFont.copyWith(
             fontSize: 16,
             fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
+            letterSpacing: 0.3,
           ),
         ),
       ),
 
-      // Text Button Theme
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: secondaryColor,
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          foregroundColor: accentColor,
+          textStyle: _bodyFont.copyWith(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
 
-      // Input Decoration Theme
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.grey.shade50,
+        fillColor: mutedColor.withValues(alpha: 0.12),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 20,
           vertical: 18,
@@ -112,73 +114,70 @@ class AppTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: Colors.grey.shade200),
+          borderSide: BorderSide(color: mutedColor.withValues(alpha: 0.5)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: secondaryColor, width: 2),
+          borderSide: const BorderSide(color: accentColor, width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: Colors.red),
         ),
-        labelStyle: const TextStyle(color: textSecondary),
-        hintStyle: TextStyle(color: Colors.grey.shade400),
+        labelStyle: _bodyFont.copyWith(color: textSecondary),
+        hintStyle: _bodyFont.copyWith(color: textLight),
       ),
 
-      // Floating Action Button Theme
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
         elevation: 2,
-        backgroundColor: secondaryColor,
+        backgroundColor: accentColor,
         foregroundColor: Colors.white,
         shape: CircleBorder(),
       ),
 
-      // Chip Theme
       chipTheme: ChipThemeData(
-        backgroundColor: accentColor,
-        selectedColor: secondaryColor.withValues(alpha: 0.15),
-        labelStyle: const TextStyle(fontSize: 13, color: textPrimary),
+        backgroundColor: mutedColor.withValues(alpha: 0.25),
+        selectedColor: accentColor.withValues(alpha: 0.15),
+        labelStyle: _bodyFont.copyWith(fontSize: 13, color: textPrimary),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
       ),
 
-      // Text Theme
-      textTheme: const TextTheme(
-        displayLarge: TextStyle(
+      textTheme: TextTheme(
+        displayLarge: _displayFont.copyWith(
           fontSize: 34,
           fontWeight: FontWeight.w800,
           color: textPrimary,
           letterSpacing: -0.5,
         ),
-        displayMedium: TextStyle(
+        displayMedium: _displayFont.copyWith(
           fontSize: 28,
           fontWeight: FontWeight.w700,
           color: textPrimary,
         ),
-        displaySmall: TextStyle(
+        displaySmall: _displayFont.copyWith(
           fontSize: 24,
           fontWeight: FontWeight.w700,
           color: textPrimary,
         ),
-        headlineMedium: TextStyle(
+        headlineMedium: _displayFont.copyWith(
           fontSize: 20,
           fontWeight: FontWeight.w600,
           color: textPrimary,
         ),
-        titleLarge: TextStyle(
+        titleLarge: _displayFont.copyWith(
           fontSize: 18,
           fontWeight: FontWeight.w600,
           color: textPrimary,
         ),
-        titleMedium: TextStyle(
+        titleMedium: _bodyFont.copyWith(
           fontSize: 16,
           fontWeight: FontWeight.w500,
           color: textPrimary,
         ),
-        bodyLarge: TextStyle(fontSize: 16, color: textPrimary),
-        bodyMedium: TextStyle(fontSize: 14, color: textSecondary),
-        labelLarge: TextStyle(
+        bodyLarge: _bodyFont.copyWith(fontSize: 16, color: textPrimary),
+        bodyMedium: _bodyFont.copyWith(fontSize: 14, color: textSecondary),
+        labelLarge: _bodyFont.copyWith(
           fontSize: 14,
           fontWeight: FontWeight.w600,
           color: textPrimary,
@@ -236,7 +235,7 @@ class GlassCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
+            color: AppTheme.inkColor.withValues(alpha: 0.06),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
@@ -259,12 +258,12 @@ class AccentTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: color ?? AppTheme.accentColor,
+        color: color ?? AppTheme.mutedColor,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: AppTheme.textPrimary,
