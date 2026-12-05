@@ -1,5 +1,4 @@
 import 'dart:math';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mm/features/auth/presentation/widgets/auth_widgets.dart';
@@ -409,21 +408,9 @@ class _OutfitArrangeCanvasState extends State<OutfitArrangeCanvas> {
                                       width: 2,
                                     )
                                         : null,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: AuthColors.violetGlow
-                                            .withValues(alpha: 0.2),
-                                        blurRadius: 12,
-                                        offset: const Offset(0, 6),
-                                      ),
-                                    ],
                                   ),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: CachedNetworkImage(
-                                      imageUrl: a.item.imageUrl,
-                                      fit: BoxFit.cover,
-                                    ),
+                                  child: OutfitItemImage(
+                                    imageUrl: a.item.imageUrl,
                                   ),
                                 ),
                               ),
@@ -563,24 +550,9 @@ class OutfitCollagePreview extends StatelessWidget {
                   height: size,
                   child: Transform.rotate(
                     angle: layoutItem.rotation,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(size * 0.12),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AuthColors.violetGlow.withValues(alpha: 0.18),
-                            blurRadius: 8,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(size * 0.1),
-                        child: CachedNetworkImage(
-                          imageUrl: layoutItem.item.imageUrl,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
+                    child: OutfitItemImage(
+                      imageUrl: layoutItem.item.imageUrl,
+                      radius: size * 0.1,
                     ),
                   ),
                 );

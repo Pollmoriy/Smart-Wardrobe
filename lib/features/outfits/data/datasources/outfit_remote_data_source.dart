@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:mm/features/outfits/data/models/outfit_item_placement.dart';
 import 'package:mm/features/outfits/data/models/outfit_model.dart';
+import 'package:flutter/foundation.dart';
 
 abstract class OutfitRemoteDataSource {
   Future<List<OutfitModel>> getOutfits(String userId);
@@ -63,10 +64,10 @@ class OutfitRemoteDataSourceImpl implements OutfitRemoteDataSource {
     final outfitId = outfitRow['id'] as String;
 
     if (placements.isNotEmpty) {
-      await supabaseClient.from('outfit_items').insert(
-        placements
-            .map(
-              (p) => {
+      try {
+        await supabaseClient.from('outfit_items').insert(
+          placements
+              .map((p) => {
             'outfit_id': outfitId,
             'wardrobe_item_id': p.itemId,
             'pos_x': p.x,
@@ -74,10 +75,14 @@ class OutfitRemoteDataSourceImpl implements OutfitRemoteDataSource {
             'scale': p.scale,
             'rotation': p.rotation,
             'z_index': p.zIndex,
-          },
-        )
-            .toList(),
-      );
+          })
+              .toList(),
+        );
+      } catch (e) {
+        // Don't leave an empty outfit behind.
+        await supabaseClient.from('outfits').delete().eq('id', outfitId);
+        rethrow;
+      }
     }
 
     final full = await supabaseClient
@@ -91,6 +96,29 @@ class OutfitRemoteDataSourceImpl implements OutfitRemoteDataSource {
 
   @override
   Future<void> deleteOutfit(String outfitId) async {
+    // Try-on images of this outfit show the user's body: delete them as well.
+    try {
+      final rows = await supabaseClient
+          .from('tryon_results')
+          .select('result_image_url')
+          .eq('outfit_id', outfitId);
+      final paths = <String>[
+        for (final r in rows as List)
+          if (r['result_image_url'] is String &&
+              (r['result_image_url'] as String).contains('/tryon/'))
+            (r['result_image_url'] as String)
+                .split('/tryon/')
+                .last
+                .split('?')
+                .first,
+      ];
+      if (paths.isNotEmpty) {
+        await supabaseClient.storage.from('tryon').remove(paths);
+      }
+      await supabaseClient.from('tryon_results').delete().eq('outfit_id', outfitId);
+    } catch (e) {
+      debugPrint('Outfits: try-on cleanup failed - $e');
+    }
     await supabaseClient.from('outfits').delete().eq('id', outfitId);
   }
 

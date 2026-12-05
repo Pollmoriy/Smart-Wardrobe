@@ -3,7 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:mm/features/auth/presentation/widgets/auth_widgets.dart';
 import 'package:mm/features/wardrobe/domain/entities/clothing_item.dart';
 import 'package:mm/features/wardrobe/presentation/widgets/clothing_pickers.dart'
-    show kClothingCategoryGroups, groupForCategory, GlassChoiceChip;
+    show
+    kClothingCategoryGroups,
+    groupForCategory,
+    GlassChoiceChip,
+    isCutoutImage;
 
 class OutfitItemPicker extends StatefulWidget {
   final List<ClothingItemEntity> items;
@@ -122,11 +126,18 @@ class _OutfitItemPickerState extends State<OutfitItemPicker> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        CachedNetworkImage(
-                          imageUrl: item.imageUrl,
-                          fit: BoxFit.cover,
-                          placeholder: (c, u) => Container(
-                            color: AuthColors.lilac.withValues(alpha: 0.25),
+                        ColoredBox(
+                          color: Colors.white,
+                          child: CachedNetworkImage(
+                            imageUrl: item.imageUrl,
+                            width: double.infinity,
+                            height: double.infinity,
+                            fit: isCutoutImage(item.imageUrl)
+                                ? BoxFit.contain
+                                : BoxFit.cover,
+                            placeholder: (c, u) => Container(
+                              color: AuthColors.lilac.withValues(alpha: 0.25),
+                            ),
                           ),
                         ),
                         Positioned(

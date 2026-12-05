@@ -6,6 +6,10 @@ import 'package:mm/features/outfits/presentation/widgets/outfit_item_picker.dart
 import 'package:mm/features/wardrobe/domain/entities/clothing_item.dart';
 import 'package:mm/features/wardrobe/presentation/widgets/clothing_pickers.dart'
     show GlassChoiceChip;
+import 'dart:ui' show ImageFilter;
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:mm/features/wardrobe/presentation/widgets/clothing_pickers.dart'
+    show GlassChoiceChip, isCutoutImage;
 
 BoxDecoration outfitGlass({double radius = 18}) => BoxDecoration(
   borderRadius: BorderRadius.circular(radius),
@@ -555,4 +559,63 @@ Future<ClothingItemEntity?> showOutfitItemPickerSheet(
       ),
     ),
   );
+}
+
+/// Draws one wardrobe item inside a collage.
+/// - Transparent cutouts (PNG): no frame, a soft shadow that follows the
+///   shape of the garment, like a real flat-lay.
+/// - Older rectangular photos (JPEG): rounded frame, as before.
+class OutfitItemImage extends StatelessWidget {
+  final String imageUrl;
+  final double radius;
+
+  const OutfitItemImage({super.key, required this.imageUrl, this.radius = 12});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isCutoutImage(imageUrl)) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius + 2),
+          boxShadow: [
+            BoxShadow(
+              color: AuthColors.violetGlow.withValues(alpha: 0.2),
+              blurRadius: 12,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: CachedNetworkImage(imageUrl: imageUrl, fit: BoxFit.cover),
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final s = constraints.maxWidth;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            // Shadow: the same cutout tinted and blurred, shifted down.
+            Transform.translate(
+              offset: Offset(0, s * 0.03),
+              child: ImageFiltered(
+                imageFilter: ImageFilter.blur(sigmaX: s * 0.025, sigmaY: s * 0.025),
+                child: ColorFiltered(
+                  colorFilter: ColorFilter.mode(
+                    AuthColors.violetGlow.withValues(alpha: 0.4),
+                    BlendMode.srcIn,
+                  ),
+                  child: CachedNetworkImage(imageUrl: imageUrl, fit: BoxFit.contain),
+                ),
+              ),
+            ),
+            CachedNetworkImage(imageUrl: imageUrl, fit: BoxFit.contain),
+          ],
+        );
+      },
+    );
+  }
 }

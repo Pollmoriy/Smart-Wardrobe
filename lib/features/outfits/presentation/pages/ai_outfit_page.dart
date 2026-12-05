@@ -9,7 +9,7 @@ import 'package:mm/features/outfits/presentation/widgets/outfit_ui.dart';
 import 'package:mm/features/wardrobe/domain/entities/clothing_item.dart';
 import 'package:mm/features/wardrobe/presentation/bloc/wardrobe_bloc/wardrobe_bloc.dart';
 import 'package:mm/features/wardrobe/presentation/widgets/clothing_pickers.dart'
-    show kClothingSeasons;
+    show kClothingSeasons, isCutoutImage;
 
 const kOutfitOccasions = [
   'Everyday',
@@ -58,7 +58,8 @@ class _AiOutfitPageState extends State<AiOutfitPage> {
 
     final anchorIndex = _anchorItemId == null
         ? null
-        : wardrobeState.clothingItems.indexWhere((item) => item.id == _anchorItemId);
+        : wardrobeState.clothingItems
+        .indexWhere((item) => item.id == _anchorItemId);
 
     context.read<OutfitBloc>().add(
       OutfitSuggestAiEvent(
@@ -103,6 +104,12 @@ class _AiOutfitPageState extends State<AiOutfitPage> {
             },
             builder: (context, state) {
               if (state is OutfitAiSuggestingState) return _buildLoading();
+              if (state is OutfitLoadingState) {
+                return _buildLoading(
+                  title: 'One moment…',
+                  subtitle: 'Almost done',
+                );
+              }
               if (state is OutfitAiSuggestedState) return _buildArrange(state);
               return _buildForm();
             },
@@ -112,19 +119,19 @@ class _AiOutfitPageState extends State<AiOutfitPage> {
     );
   }
 
-  Widget _buildLoading() {
+  Widget _buildLoading({
+    String title = 'Styling your look…',
+    String subtitle = 'Picking pieces that go together',
+  }) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const OutfitPulseOrb(),
           const SizedBox(height: 8),
-          Text('Styling your look…', style: AuthText.headline.copyWith(fontSize: 28)),
+          Text(title, style: AuthText.headline.copyWith(fontSize: 28)),
           const SizedBox(height: 8),
-          const Text(
-            'Picking pieces that go together',
-            style: AuthText.subtitle,
-          ),
+          Text(subtitle, style: AuthText.subtitle),
         ],
       ),
     );
@@ -350,11 +357,16 @@ class _AnchorTile extends StatelessWidget {
                   size: 26,
                 ),
               )
-                  : CachedNetworkImage(
-                imageUrl: item!.imageUrl,
-                width: 52,
-                height: 52,
-                fit: BoxFit.cover,
+                  : ColoredBox(
+                color: Colors.white,
+                child: CachedNetworkImage(
+                  imageUrl: item!.imageUrl,
+                  width: 52,
+                  height: 52,
+                  fit: isCutoutImage(item!.imageUrl)
+                      ? BoxFit.contain
+                      : BoxFit.cover,
+                ),
               ),
             ),
             const SizedBox(width: 14),
@@ -385,12 +397,19 @@ class _AnchorTile extends StatelessWidget {
             if (item != null)
               IconButton(
                 onPressed: onClear,
-                icon: const Icon(Icons.close_rounded, size: 20, color: AuthColors.muted),
+                icon: const Icon(
+                  Icons.close_rounded,
+                  size: 20,
+                  color: AuthColors.muted,
+                ),
               )
             else
               const Padding(
                 padding: EdgeInsets.only(right: 8),
-                child: Icon(Icons.chevron_right_rounded, color: AuthColors.muted),
+                child: Icon(
+                  Icons.chevron_right_rounded,
+                  color: AuthColors.muted,
+                ),
               ),
           ],
         ),

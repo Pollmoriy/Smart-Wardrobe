@@ -26,7 +26,7 @@ class OutfitBloc extends Bloc<OutfitEvent, OutfitState> {
     emit(OutfitLoadingState());
     final result = await repository.getOutfits(event.userId);
     result.fold(
-          (failure) => emit(OutfitErrorState(message: failure.toString())),
+          (failure) => emit(OutfitErrorState(message: failure.message)),
           (outfits) => emit(OutfitLoadedState(outfits: outfits)),
     );
   }
@@ -44,7 +44,7 @@ class OutfitBloc extends Bloc<OutfitEvent, OutfitState> {
       anchorIndex: event.anchorItemIndex,
     );
     result.fold(
-          (failure) => emit(OutfitErrorState(message: failure.toString())),
+          (failure) => emit(OutfitErrorState(message: failure.message)),
           (json) {
         final indices = (json['chosen_indices'] as List? ?? [])
             .map((i) => (i as num).toInt())
@@ -85,7 +85,7 @@ class OutfitBloc extends Bloc<OutfitEvent, OutfitState> {
     );
     await result.fold(
           (failure) async =>
-          emit(OutfitErrorState(message: failure.toString())),
+          emit(OutfitErrorState(message: failure.message)),
           (_) async => _reload(event.userId, emit),
     );
   }
@@ -97,7 +97,7 @@ class OutfitBloc extends Bloc<OutfitEvent, OutfitState> {
     final result = await repository.deleteOutfit(event.outfitId);
     await result.fold(
           (failure) async =>
-          emit(OutfitErrorState(message: failure.toString())),
+          emit(OutfitErrorState(message: failure.message)),
           (_) async => _reload(event.userId, emit),
     );
   }
@@ -112,7 +112,7 @@ class OutfitBloc extends Bloc<OutfitEvent, OutfitState> {
     );
     await result.fold(
           (failure) async =>
-          emit(OutfitErrorState(message: failure.toString())),
+          emit(OutfitErrorState(message: failure.message)),
           (_) async => _reload(event.userId, emit),
     );
   }
@@ -120,7 +120,7 @@ class OutfitBloc extends Bloc<OutfitEvent, OutfitState> {
   Future<void> _reload(String userId, Emitter<OutfitState> emit) async {
     final result = await repository.getOutfits(userId);
     result.fold(
-          (failure) => emit(OutfitErrorState(message: failure.toString())),
+          (failure) => emit(OutfitErrorState(message: failure.message)),
           (outfits) => emit(OutfitLoadedState(outfits: outfits)),
     );
   }

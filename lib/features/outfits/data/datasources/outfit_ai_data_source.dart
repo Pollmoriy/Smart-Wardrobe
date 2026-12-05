@@ -1,8 +1,19 @@
-import 'dart:convert';
-import 'package:dio/dio.dart';
-import 'package:mm/core/constants/gemini_config.dart';
-import 'package:mm/core/errors/exception.dart';
+import 'dart:async';
+import 'dart:math';
+import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:mm/features/wardrobe/domain/entities/clothing_item.dart';
+import 'package:mm/features/wardrobe/presentation/widgets/clothing_pickers.dart'
+    show groupForCategory;
+
+/// A readable error for the user (shown as-is in the UI).
+class OutfitAiException implements Exception {
+  final String message;
+  const OutfitAiException(this.message);
+
+  @override
+  String toString() => message;
+}
 
 abstract class OutfitAiDataSource {
   /// Returns a map like {"chosen_indices": [0, 3, 7], "explanation": "..."}
@@ -16,8 +27,24 @@ abstract class OutfitAiDataSource {
   });
 }
 
+/// Calls the `suggest-outfit` Edge Function (the Gemini key lives on the
+/// server, never in the app).
 class OutfitAiDataSourceImpl implements OutfitAiDataSource {
-  final Dio _dio = Dio();
+  OutfitAiDataSourceImpl({SupabaseClient? client})
+      : _client = client ?? Supabase.instance.client;
+
+  final SupabaseClient _client;
+  final _random = Random();
+  static const _maxItems = 150;
+
+  Map<String, dynamic> _describe(int index, ClothingItemEntity item) => {
+    'i': index,
+    'name': item.name,
+    'category': item.category,
+    'group': groupForCategory(item.category) ?? 'Other',
+    'color': item.color,
+    'season': item.season,
+  };
 
   @override
   Future<Map<String, dynamic>> suggestOutfit({
@@ -27,77 +54,55 @@ class OutfitAiDataSourceImpl implements OutfitAiDataSource {
     required String season,
     int? anchorIndex,
   }) async {
-    final itemList = wardrobeItems
-        .asMap()
-        .entries
-        .map(
-          (e) =>
-      '${e.key}: ${e.value.name} (category: ${e.value.category}, '
-          'color: ${e.value.color ?? "unknown"}, '
-          'season: ${e.value.season ?? "unknown"})',
-    )
-        .join('\n');
-
-    final anchorInstruction = anchorIndex != null
-        ? '\n\nIMPORTANT: The outfit MUST include item $anchorIndex — build the rest of the outfit to coordinate with it.'
-        : '';
-
-    final prompt =
-    '''You are a fashion stylist. From the wardrobe list below, choose the items that make the best complete outfit for the occasion, style and season given.
-
-Occasion: $occasion
-Style: $style
-Season: $season
-
-Wardrobe items (index: description):
-$itemList
-$anchorInstruction
-
-Respond ONLY with valid JSON, no markdown formatting, in this exact shape:
-{"chosen_indices": [0, 3, 7], "explanation": "one short sentence on why this works"}
-
-Pick 2 to 5 items that form a coherent outfit (ideally a top, a bottom or dress, and shoes when available). Only use indices from the list above.''';
-
-    final response = await _dio.post(
-      'https://generativelanguage.googleapis.com/v1beta/models/${GeminiConfig.recommendationModel}:generateContent?key=${GeminiConfig.apiKey}',
-      data: {
-        'contents': [
-          {
-            'parts': [
-              {'text': prompt},
-            ],
-          },
-        ],
-        'generationConfig': {'temperature': 0.8, 'maxOutputTokens': 512},
-      },
-      options: Options(headers: {'Content-Type': 'application/json'}),
-    );
-
-    if (response.statusCode != 200) {
-      throw ServerException(
-        message: 'AI request failed with status ${response.statusCode}',
+    if (wardrobeItems.isEmpty) {
+      throw const OutfitAiException(
+        'Your closet is empty. Add some items first.',
       );
     }
 
-    final data = response.data;
-    final candidates = data['candidates'] as List?;
-    if (candidates == null || candidates.isEmpty) {
-      throw ServerException(message: 'AI returned no suggestion');
+    // The closet is sorted newest first. Cap the list, but always keep the
+    // item the user wants to build around.
+    final indices = <int>[
+      for (var i = 0; i < wardrobeItems.length && i < _maxItems; i++) i,
+    ];
+    if (anchorIndex != null && !indices.contains(anchorIndex)) {
+      indices.add(anchorIndex);
     }
 
-    final parts = candidates[0]['content']['parts'] as List;
-    final text = parts.map((p) => p['text'] as String? ?? '').join().trim();
-
-    final cleaned = text
-        .replaceAll(RegExp(r'^```json'), '')
-        .replaceAll(RegExp(r'^```'), '')
-        .replaceAll(RegExp(r'```$'), '')
-        .trim();
-
     try {
-      return jsonDecode(cleaned) as Map<String, dynamic>;
+      final response = await _client.functions
+          .invoke(
+        'suggest-outfit',
+        body: {
+          'occasion': occasion,
+          'style': style,
+          'season': season,
+          'anchor': anchorIndex,
+          'nonce': _random.nextInt(100000), // different result on "Regenerate"
+          'items': [for (final i in indices) _describe(i, wardrobeItems[i])],
+        },
+      )
+          .timeout(const Duration(seconds: 45));
+
+      final data = response.data;
+      if (data is! Map) {
+        throw const OutfitAiException('The AI returned an unexpected answer.');
+      }
+      return {
+        'chosen_indices': (data['chosen_indices'] as List?) ?? <dynamic>[],
+        'explanation': (data['explanation'] as String?) ?? '',
+      };
+    } on OutfitAiException {
+      rethrow;
+    } on TimeoutException {
+      throw const OutfitAiException(
+        'The AI stylist took too long. Please try again.',
+      );
     } catch (e) {
-      throw ServerException(message: 'Could not parse AI response: $text');
+      debugPrint('OutfitAi: suggestion failed - $e');
+      throw const OutfitAiException(
+        'The AI stylist is unavailable right now. Please try again in a moment.',
+      );
     }
   }
 }

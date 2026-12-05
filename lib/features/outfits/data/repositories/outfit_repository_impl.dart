@@ -94,7 +94,13 @@ class OutfitRepositoryImpl implements OutfitRepository {
       );
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(
+        ServerFailure(
+          e is OutfitAiException
+              ? e.message
+              : 'Could not build an outfit. Please try again.',
+        ),
+      );
     }
   }
 }
